@@ -1,138 +1,286 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-tema="azul">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CH Industrial Solutions · Panel de trabajo</title>
-  <link rel="stylesheet" href="styles.css">
-  <!-- Lectura/escritura del Excel de accesos (SheetJS). Requiere internet la primera vez. -->
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <title>J.A.R.V.I.S. · Sistema de Asistencia Personal</title>
+  <link rel="icon" href="assets/icono-jarvis.ico" sizes="any">
+  <link rel="icon" type="image/png" href="assets/icono-jarvis.png" sizes="256x256">
+  <link rel="stylesheet" href="jarvis-live.css">
 </head>
 <body>
+<div class="hex-bg" aria-hidden="true"></div>
+
 <div class="app">
-
-  <aside class="sidebar glass">
-    <img class="side-logo-img" src="assets/logos/logo-1.png" alt="CH Industrial Solutions">
-    <nav>
-      <a class="nav-btn active" href="#inicio" title="Inicio">⌂<span>Inicio</span></a>
-      <a class="nav-btn" href="#accesos" title="Accesos">▦<span>Accesos</span></a>
-      <a class="nav-btn" href="#notas" title="Notas">☰<span>Notas</span></a>
-      <a class="nav-btn" href="#correos" title="Correos">✉<span>Correos</span></a>
-      <button class="nav-btn" id="navCarpeta" title="Carpeta de trabajo">▣<span>Carpeta</span></button>
-    </nav>
-  </aside>
-
-  <main>
-    <header class="topbar glass" id="inicio">
-      <div class="brand">
-        <img class="logo-img" src="assets/logos/logo-1.png" alt="CH Industrial Solutions">
-        <div class="brand-text">
-          <h1>CH Industrial Solutions</h1>
-          <p>Automation · Data · Logistics</p>
-        </div>
+  <!-- BARRA SUPERIOR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-ring" aria-hidden="true"><i></i></div>
+      <div class="brand-txt">
+        <h1>J.A.R.V.I.S.</h1>
+        <p>Sistema de asistencia personal · CH Industrial</p>
       </div>
-
-      <div class="search glass">
-        <input id="search" type="search" placeholder="Buscar en tu workspace...">
-        <button id="searchGo" aria-label="Buscar">→</button>
-      </div>
-
-      <div class="clock-wrap">
-        <svg id="clock" viewBox="0 0 200 200" aria-label="Reloj analógico"></svg>
-        <div class="clock-date" id="fecha"></div>
-      </div>
-    </header>
-
-    <div class="barra-trabajo">
-      <div class="workspace-bar glass ws-box">
-        <span class="dot" id="wsDot"></span>
-        <span id="wsStatus">Sin carpeta de trabajo</span>
-        <div class="ws-actions">
-          <button id="btnPick">Elegir carpeta</button>
-          <button id="btnReconectar" class="hidden">Reconectar</button>
-          <button id="btnEditar">✎ Editar accesos</button>
-          <button id="btnTema">◑ Tema blanco</button>
-          <button id="btnGuardar" disabled>Guardar ahora</button>
-        </div>
-      </div>
-      <aside id="jarvis" class="jarvis glass" aria-live="polite">
-        <div class="jarvis-wave" id="jarvisWave"></div>
-        <div class="jarvis-texto">
-          <div class="jarvis-cabeza">
-            <span class="jarvis-tag">J.A.R.V.I.S.</span>
-            <button id="jarvisPower" class="jarvis-pow">● Activo</button>
-          </div>
-          <p class="jarvis-msg" id="jarvisMsg"></p>
-          <p class="jarvis-frase" id="jarvisFrase"></p>
-        </div>
-      </aside>
     </div>
 
-    <section class="grid" id="accesos" aria-label="Accesos directos"></section>
+    <div class="clock-block">
+      <div class="clock-main" id="clockMain">00:00<sup>00</sup></div>
+      <div class="clock-date" id="clockDate">CARGANDO FECHA...</div>
+    </div>
 
-    <section class="bottom">
-      <div class="panel glass" id="notas">
-        <header class="panel-head">
-          <h2>Notas</h2>
-          <div class="tabs">
-            <button class="tab active" data-filtro="todas">Todas</button>
-            <button class="tab" data-filtro="pendiente">Pendientes</button>
-            <button class="tab" data-filtro="ejecutado">Ejecutadas</button>
+    <div class="top-actions">
+      <button class="pill-btn" id="btnApps" title="Abrir Notas, Correos, Álbum, Calculadora (A)">▣ APPS</button>
+      <button class="pill-btn" id="btnVoz" title="Escuchar saludo (Espacio)">◉ VOZ</button>
+      <div class="theme-switch" role="group" aria-label="Tema de color">
+        <button id="temaAzul" class="active">AZUL</button>
+        <button id="temaRojo">ROJO</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- CUERPO DE 3 COLUMNAS (100vh) -->
+  <div class="main-grid">
+
+    <!-- COLUMNA IZQUIERDA (01, 02, 03) -->
+    <aside class="col">
+      <section class="panel">
+        <div class="p-head"><span class="p-num">01</span>Diagnóstico del sistema</div>
+        <div class="diag-grid">
+          <div class="diag-item">
+            <div class="d-ring">
+              <svg viewBox="0 0 68 68"><circle class="bg" cx="34" cy="34" r="28"></circle><circle class="fg" id="gNotasArc" cx="34" cy="34" r="28"></circle></svg>
+              <div class="val" id="gNotasVal">0%</div>
+            </div>
+            <div class="d-lbl">Notas</div>
           </div>
-        </header>
-        <form id="notaForm" class="nota-form">
-          <input id="notaInput" placeholder="Nueva nota..." maxlength="300">
-          <button type="submit">Agregar</button>
-        </form>
-        <ul class="notas-list" id="notasList"></ul>
-      </div>
-
-      <div class="panel glass" id="correos">
-        <header class="panel-head">
-          <h2>Correos importantes</h2>
-          <span class="muted" id="mailCount"></span>
-        </header>
-        <div class="dropzone" id="dropzone">
-          Arrastra aquí correos desde Outlook<br>
-          <small>Se guardan en la carpeta de trabajo, en «Correos importantes»</small>
+          <div class="diag-item">
+            <div class="d-ring">
+              <svg viewBox="0 0 68 68"><circle class="bg" cx="34" cy="34" r="28"></circle><circle class="fg" id="gRamArc" cx="34" cy="34" r="28"></circle></svg>
+              <div class="val" id="gRamVal">0%</div>
+            </div>
+            <div class="d-lbl">Mem JS</div>
+          </div>
+          <div class="diag-item">
+            <div class="d-ring">
+              <svg viewBox="0 0 68 68"><circle class="bg" cx="34" cy="34" r="28"></circle><circle class="fg" id="gAccArc" cx="34" cy="34" r="28"></circle></svg>
+              <div class="val" id="gAccVal">0</div>
+            </div>
+            <div class="d-lbl">Accesos</div>
+          </div>
+          <div class="diag-item">
+            <div class="d-ring">
+              <svg viewBox="0 0 68 68"><circle class="bg" cx="34" cy="34" r="28"></circle><circle class="fg" id="gBatArc" cx="34" cy="34" r="28"></circle></svg>
+              <div class="val" id="gBatVal">100%</div>
+            </div>
+            <div class="d-lbl">Energía</div>
+          </div>
         </div>
-        <ul class="mail-list" id="mailList"></ul>
-      </div>
-    </section>
-  </main>
+      </section>
+
+      <section class="panel">
+        <div class="p-head"><span class="p-num">02</span>Actividad en vivo</div>
+        <canvas class="wave-canvas" id="waveCanvas" width="248" height="44"></canvas>
+        <div class="stats-mini">
+          <div><span>SESIÓN</span><b id="statSession">0m 0s</b></div>
+          <div><span>MEM JS</span><b id="statMem">IDB</b></div>
+          <div><span>MODO</span><b>LOCAL</b></div>
+          <div><span>ESTADO</span><b id="statEstado">EN LÍNEA</b></div>
+        </div>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <div class="p-head"><span class="p-num">03</span>Favoritos<small>RÁPIDO</small></div>
+        <div class="fav-grid" id="favGrid"></div>
+      </section>
+    </aside>
+
+    <!-- CENTRO: DÍAS + ESCENARIO ANIMADO + BARRA DE ÓRDENES -->
+    <main class="center-col">
+      <div class="day-strip" id="dayStrip"></div>
+
+      <section class="hud-stage">
+        <!-- Esquina sup-izq: RADAR -->
+        <div class="corner-widget cw-tl">
+          <div class="cw-lbl"><span>Radar · Red</span><span>LIVE</span></div>
+          <canvas id="radarCanvas" width="128" height="96"></canvas>
+          <div class="cw-sub">OBJETIVOS 04 · ESCANEO</div>
+        </div>
+
+        <!-- Esquina sup-der: GLOBO 3D -->
+        <div class="corner-widget cw-tr">
+          <div class="cw-lbl"><span>Enlace Global</span><span>SYNC</span></div>
+          <canvas id="globeCanvas" width="128" height="96"></canvas>
+          <div class="cw-sub">SATÉLITES 04 · ACTIVO</div>
+        </div>
+
+        <!-- Esquina inf-izq: ESPECTRO DE VOZ -->
+        <div class="corner-widget cw-bl">
+          <div class="cw-lbl"><span>Espectro de voz</span><span>AUDIO</span></div>
+          <div class="voice-bars" id="voiceBars"></div>
+        </div>
+
+        <!-- Esquina inf-der: FLUJO DE DATOS -->
+        <div class="corner-widget cw-br">
+          <div class="cw-lbl"><span>Flujo de datos</span><span>HEX</span></div>
+          <div class="data-stream" id="dataStream"></div>
+        </div>
+
+        <!-- CARRUSEL ORBITAL GIRATORIO -->
+        <div class="orbit-wrap">
+          <svg class="orbit-svg" viewBox="0 0 440 440" aria-hidden="true">
+            <circle cx="220" cy="220" r="212" fill="none" stroke="var(--ac-line)" stroke-width="1"></circle>
+            <circle class="spin-slow" cx="220" cy="220" r="204" fill="none" stroke="var(--ac)" stroke-width="2" stroke-dasharray="18 10 4 10"></circle>
+            <circle cx="220" cy="220" r="170" fill="none" stroke="var(--ac-line)" stroke-width="1" stroke-dasharray="4 7"></circle>
+            <circle class="spin-med" cx="220" cy="220" r="126" fill="none" stroke="var(--ac)" stroke-width="2" stroke-dasharray="42 16 12 16"></circle>
+            <circle class="spin-fast" cx="220" cy="220" r="88" fill="none" stroke="var(--ac-line)" stroke-width="5" stroke-dasharray="12 8"></circle>
+          </svg>
+          <div class="orbit-ring" id="orbitRing"></div>
+          <button type="button" class="orbit-core" id="orbitCore" title="Hablar con J.A.R.V.I.S.">
+            <strong>JARVIS</strong>
+            <span id="coreSub">EN ESPERA</span>
+          </button>
+        </div>
+
+        <div class="orbit-hint">
+          <b id="orbitCounter">01 / 08</b> · ← → GIRAR · ENTER ABRIR · ESPACIO VOZ · A APPS · T TEMA
+        </div>
+      </section>
+
+      <footer class="cmd-bar">
+        <div class="cmd-status"><b>JARVIS ›</b><span id="jarvisLine">Buenas, señor. Pulse el núcleo o escriba una orden.</span></div>
+        <form class="cmd-input-row" id="cmdForm">
+          <input id="cmdInput" type="search" placeholder="Escriba una orden, señor... (ej: «tema rojo», «nueva nota...» o «abre YouTube»)">
+          <button class="btn-ac" type="submit">ENVIAR</button>
+        </form>
+      </footer>
+    </main>
+
+    <!-- COLUMNA DERECHA (04, 05, 06) -->
+    <aside class="col">
+      <section class="panel">
+        <div class="p-head"><span class="p-num">04</span>Atajo seleccionado</div>
+        <div class="sel-top">
+          <div class="hex-badge" id="selBadge">YO</div>
+          <div class="sel-meta">
+            <strong id="selNombre">YouTube</strong>
+            <span id="selTipo">WEB</span>
+            <small id="selUrl">https://www.youtube.com</small>
+          </div>
+        </div>
+        <div class="sel-btns">
+          <button class="btn-ac" id="btnOpen">ABRIR</button>
+          <button class="btn-ghost" id="btnPrev" title="Anterior (←)">◀</button>
+          <button class="btn-ghost" id="btnNext" title="Siguiente (→)">▶</button>
+          <button class="btn-ghost" id="btnDel" title="Eliminar">ELIMINAR</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="p-head"><span class="p-num">05</span>Agregar enlace</div>
+        <div class="seg-tabs">
+          <button type="button" data-tipo="APP">APP</button>
+          <button type="button" data-tipo="CARPETA">CARPETA</button>
+          <button type="button" data-tipo="WEB" class="active">WEB</button>
+        </div>
+        <form id="addForm">
+          <label class="field-lbl" for="addNombre">NOMBRE</label>
+          <input class="hud-input" id="addNombre" placeholder="Ej: Spotify" required maxlength="40">
+          <label class="field-lbl" for="addUrl">DIRECCIÓN WEB / RUTA</label>
+          <input class="hud-input" id="addUrl" placeholder="https://www.ejemplo.com">
+          <button class="btn-ac" type="submit" style="width:100%">+ AGREGAR AL ORGANIZADOR</button>
+        </form>
+      </section>
+
+      <section class="panel index-panel">
+        <div class="p-head"><span class="p-num">06</span>Índice<small id="idxCount">8</small></div>
+        <ul class="index-list" id="indexList"></ul>
+      </section>
+    </aside>
+  </div>
 </div>
 
-<!-- Diálogo de edición de acceso -->
-<dialog id="editDlg" class="glass-dlg">
-  <form method="dialog" id="editForm">
-    <h3 id="editTitulo">Acceso</h3>
-    <label>Nombre<input name="nombre" required maxlength="60"></label>
-    <label>Enlace (URL o ruta)<input name="url" placeholder="https://... o C:\ruta\archivo"></label>
-    <label>Sección
-      <select name="seccion"></select>
-    </label>
-    <label>Tamaño
-      <select name="tam">
-        <option value="s">Pequeño (1 × 1)</option>
-        <option value="w">Ancho (2 × 1)</option>
-        <option value="l">Grande (2 × 2)</option>
-      </select>
-    </label>
-    <label class="check"><input type="checkbox" name="nombreVis"> Mostrar nombre (desactivado = solo imagen)</label>
-    <label>Imagen del botón
-      <input type="file" name="imagen" accept="image/*">
-    </label>
-    <div class="dlg-actions">
-      <button type="button" id="editEliminar" class="danger">Eliminar</button>
-      <span class="grow"></span>
-      <button type="button" id="editCancelar">Cancelar</button>
-      <button type="submit" value="ok" class="primary">Guardar</button>
+<!-- MODAL APPS (Notas, Correos, Álbum, Calculadora, Respaldo) -->
+<div class="modal-bg hidden" id="appsModal">
+  <div class="modal-box" role="dialog" aria-label="Aplicaciones">
+    <div class="modal-tabs">
+      <button class="pill-btn active" data-tab="notas">Notas</button>
+      <button class="pill-btn" data-tab="correos">Correos</button>
+      <button class="pill-btn" data-tab="album">Álbum</button>
+      <button class="pill-btn" data-tab="calc">Calculadora</button>
+      <button class="pill-btn" data-tab="backup">Respaldo</button>
+      <button class="pill-btn" id="mClose" style="margin-left:auto">ESC ✕</button>
     </div>
-  </form>
-</dialog>
+    <div class="modal-body">
+      <div class="m-pane active" id="pane-notas">
+        <form id="mNotaForm" style="display:flex;gap:6px">
+          <input class="hud-input" id="mNotaInput" placeholder="Nueva nota..." style="margin:0">
+          <button class="btn-ac" type="submit">+</button>
+        </form>
+        <ul class="m-list" id="mNotasList"></ul>
+      </div>
 
-<div id="toast" class="toast hidden"></div>
+      <div class="m-pane" id="pane-correos">
+        <div id="mMailDrop" style="border:1px dashed var(--ac);padding:14px;text-align:center;font-family:var(--mono);font-size:11px;color:var(--muted)">
+          Arrastra aquí correos o archivos desde Outlook / Explorador
+        </div>
+        <ul class="m-list" id="mMailList"></ul>
+      </div>
 
-<script src="app.js"></script>
+      <div class="m-pane" id="pane-album">
+        <div class="album-modal-view">
+          <img id="mAlbImg" src="assets/fondos-predeterminados/blue-jarvis-hud.jpg" alt="Álbum">
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn-ghost" id="mAlbPrev">‹ Anterior</button>
+            <span id="mAlbPos" style="font-family:var(--mono);font-size:11px;color:var(--ac)">1 / 5</span>
+            <button class="btn-ghost" id="mAlbNext">Siguiente ›</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="m-pane" id="pane-calc">
+        <div class="calc-wrap">
+          <div id="mCalcVal" style="padding:10px;border:1px solid var(--ac-line);text-align:right;font-family:var(--mono);font-size:24px;color:#fff;background:#010812">0</div>
+          <div class="calc-keys">
+            <button class="btn-ghost" data-k="C">C</button>
+            <button class="btn-ghost" data-k="(">(</button>
+            <button class="btn-ghost" data-k=")">)</button>
+            <button class="btn-ac" data-k="/">÷</button>
+            <button class="btn-ghost" data-k="7">7</button>
+            <button class="btn-ghost" data-k="8">8</button>
+            <button class="btn-ghost" data-k="9">9</button>
+            <button class="btn-ac" data-k="*">×</button>
+            <button class="btn-ghost" data-k="4">4</button>
+            <button class="btn-ghost" data-k="5">5</button>
+            <button class="btn-ghost" data-k="6">6</button>
+            <button class="btn-ac" data-k="-">−</button>
+            <button class="btn-ghost" data-k="1">1</button>
+            <button class="btn-ghost" data-k="2">2</button>
+            <button class="btn-ghost" data-k="3">3</button>
+            <button class="btn-ac" data-k="+">+</button>
+            <button class="btn-ghost" data-k="0" style="grid-column:span 2">0</button>
+            <button class="btn-ghost" data-k=".">.</button>
+            <button class="btn-ac" data-k="=">=</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="m-pane" id="pane-backup">
+        <p style="font-size:12.5px;color:var(--muted)">Exporta o restaura tus accesos orbitales, notas y correos en formato JSON.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-ac" id="mExport">⤓ Exportar respaldo JSON</button>
+          <label class="btn-ghost" style="cursor:pointer;display:inline-flex;align-items:center">
+            ⤒ Importar respaldo JSON
+            <input type="file" id="mImport" accept="application/json,.json" hidden>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<script src="frases.js"></script>
+<script src="album.js"></script>
+<script src="jarvis-live.js"></script>
 </body>
 </html>
