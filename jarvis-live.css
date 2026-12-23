@@ -1098,7 +1098,9 @@ html[data-tema="rojo"] .dest-btn:hover { background: linear-gradient(90deg, rgba
    =================================================================== */
 :root, html[data-tema="azul"] { --c: var(--ac); --c2: #8ff4ff; --c3: #0a6f9c; --bg0: #01040a; --txt-orb: #cdf6ff; --txt-orb2: #6fb6cc; }
 html[data-tema="rojo"] { --c2: #ff9a7a; --c3: #7a0710; --bg0: #0a0102; --txt-orb: #ffe3e3; --txt-orb2: #cc7f7f; }
-.orbit-wrap { width: min(600px, 100%, calc(100vh - 240px)); z-index: 2; }
+.orbit-wrap { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: auto; height: calc(100% + 16px); max-width: 100%; aspect-ratio: 1 / 1; z-index: 1; }
+.hud-stage .corner-widget { z-index: 3; }
+.hud-stage .stage-title, .hud-stage .orbit-hint { z-index: 3; }
 #orbita { width: 100%; height: 100%; cursor: grab; touch-action: none; overflow: visible; font-family: var(--hud); user-select: none; }
 #orbita.arrastrando { cursor: grabbing; }
 #orbita .gira { transform-box: view-box; transform-origin: 0 0; animation: giraOrb 60s linear infinite; }
