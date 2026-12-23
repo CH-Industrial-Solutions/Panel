@@ -125,22 +125,48 @@
           <div class="data-stream" id="dataStream"></div>
         </div>
 
-        <!-- NÚCLEO (esfera molecular) + CARRUSEL ORBITAL DE ENLACES -->
+        <!-- NÚCLEO (reactor) + ÓRBITA GIRATORIA DE ENLACES -->
         <div class="orbit-wrap" id="orbitWrap">
-          <svg class="orbit-svg" viewBox="0 0 440 440" aria-hidden="true">
-            <circle cx="220" cy="220" r="212" fill="none" stroke="var(--ac-line)" stroke-width="1"></circle>
-            <circle class="spin-slow" cx="220" cy="220" r="204" fill="none" stroke="var(--ac)" stroke-width="2" stroke-dasharray="18 10 4 10"></circle>
-            <circle cx="220" cy="220" r="170" fill="none" stroke="var(--ac-line)" stroke-width="1" stroke-dasharray="4 7"></circle>
-            <line x1="0" y1="220" x2="440" y2="220" stroke="var(--ac-line)" stroke-width=".6" stroke-dasharray="2 6"></line>
-            <line x1="220" y1="0" x2="220" y2="440" stroke="var(--ac-line)" stroke-width=".6" stroke-dasharray="2 6"></line>
+          <svg id="orbita" viewBox="-520 -520 1040 1040">
+            <defs>
+              <radialGradient id="gNucleo"><stop offset="0" stop-color="#fff"/><stop offset=".35" class="gn1"/><stop offset="1" class="gn2" stop-opacity="0"/></radialGradient>
+              <filter id="brillo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              <filter id="brilloSuave" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              <clipPath id="clipNodo"><circle r="43"/></clipPath>
+            </defs>
+            <g class="deco">
+              <g id="anilloTicks" class="gira lento"></g>
+              <g class="gira inverso medio"><circle r="455" class="arco a1"/><circle r="440" class="arco a2"/></g>
+              <circle r="400" class="linea tenue"/>
+              <circle r="330" class="pista-items"/>
+              <g class="gira rapido"><circle r="262" class="arco a3"/></g>
+              <g class="gira inverso lento"><circle r="245" class="arco a4"/></g>
+              <g id="ticksFinos" class="gira inverso medio"></g>
+            </g>
+            <!-- Selector fijo arriba -->
+            <g class="selector">
+              <path d="M -70 -446 L 70 -446 L 52 -430 L -52 -430 Z" class="sel-barra"/>
+              <path d="M -14 -424 L 14 -424 L 0 -408 Z" class="sel-flecha"/>
+              <path d="M -95 -330 A 95 95 0 0 1 95 -330" class="sel-cono"/>
+            </g>
+            <g id="items"></g>
+            <!-- Núcleo: clic = frase de J.A.R.V.I.S. -->
+            <g id="nucleo" tabindex="0" role="button" aria-label="Hablar con J.A.R.V.I.S.">
+              <circle r="190" class="halo"/>
+              <circle r="160" class="nucleo-aro"/>
+              <g id="bobinas" class="gira lento"></g>
+              <circle r="112" class="nucleo-aro2"/>
+              <circle r="100" fill="url(#gNucleo)" class="nucleo-luz"/>
+              <circle r="100" class="onda o1"/><circle r="100" class="onda o2"/><circle r="100" class="onda o3"/>
+              <circle r="132" class="pensar"/>
+              <text y="-6" class="nucleo-txt">JARVIS</text>
+              <text y="26" class="nucleo-estado" id="coreSub">EN ESPERA</text>
+            </g>
           </svg>
-          <canvas class="orb-canvas" id="orbCanvas" width="300" height="300" title="Arrastra para girar · clic para hablar con J.A.R.V.I.S."></canvas>
-          <div class="orb-label-core"><strong>JARVIS</strong><span id="coreSub">EN ESPERA</span></div>
-          <div class="orbit-ring" id="orbitRing"></div>
         </div>
 
         <div class="orbit-hint">
-          <b id="orbitCounter">01 / 08</b> · ← → GIRAR · ENTER ABRIR · CTRL+K ÓRDENES · I INFORME · F PANTALLA
+          <b id="orbitCounter">01 / 08</b> · ← → GIRAR · ENTER ABRIR · ESPACIO JARVIS · CTRL+K ÓRDENES · C CONFIG · T TEMA
         </div>
       </section>
 
@@ -178,31 +204,20 @@
       </section>
 
       <section class="panel">
-        <div class="p-head"><span class="p-num">05</span><span id="addTitulo">Agregar enlace</span><small id="addCancel" class="hidden" role="button" tabindex="0">CANCELAR</small></div>
-        <div class="seg-tabs">
-          <button type="button" data-tipo="APP">APP</button>
-          <button type="button" data-tipo="CARPETA">CARPETA</button>
-          <button type="button" data-tipo="WEB" class="active">WEB</button>
-        </div>
-        <form id="addForm">
-          <label class="field-lbl" for="addNombre">NOMBRE</label>
-          <input class="hud-input" id="addNombre" placeholder="Ej: Spotify" required maxlength="40">
-          <label class="field-lbl" for="addUrl">DIRECCIÓN WEB / RUTA</label>
-          <input class="hud-input" id="addUrl" placeholder="https://www.ejemplo.com">
-          <div class="logo-row">
-            <label class="btn-ghost logo-pick" title="Imagen opcional para el botón">
-              <span id="addLogoTxt">⊕ LOGO (OPCIONAL)</span>
-              <input type="file" id="addLogo" accept="image/*" hidden>
-            </label>
-            <label class="solo-chk"><input type="checkbox" id="addSolo"> Solo logo</label>
-          </div>
-          <button class="btn-ac" type="submit" id="addSubmit" style="width:100%">+ AGREGAR AL ORGANIZADOR</button>
-        </form>
+        <div class="p-head"><span class="p-num">05</span>Accesos destacados<small role="button" tabindex="0" id="destConfig" title="Configurar enlaces">⚙ EDITAR</small></div>
+        <div class="dest-list" id="destList"></div>
       </section>
 
-      <section class="panel index-panel">
-        <div class="p-head"><span class="p-num">06</span>Índice<small id="idxCount">8</small></div>
-        <ul class="index-list" id="indexList"></ul>
+      <section class="panel org-panel">
+        <div class="p-head"><span class="p-num">06</span>Organizador<small id="orgPag">1 / 1</small></div>
+        <div class="org-view" id="orgView">
+          <div class="org-track" id="orgTrack"></div>
+        </div>
+        <div class="org-nav">
+          <button class="btn-ghost" id="orgPrev" title="Página anterior">◀</button>
+          <div class="org-dots" id="orgDots"></div>
+          <button class="btn-ghost" id="orgNext" title="Página siguiente">▶</button>
+        </div>
       </section>
     </aside>
   </div>
@@ -215,6 +230,7 @@
     <button class="dock-btn" data-dock="carpeta"><span class="ring"><b>⌂</b></span><em>ENLACES</em></button>
     <div class="dock-sign"><strong>J.A.R.V.I.S.</strong><span>PERSONAL ASSISTANT</span></div>
     <button class="dock-btn" data-dock="informe"><span class="ring"><b>▤</b></span><em>INFORME</em></button>
+    <button class="dock-btn" data-dock="config"><span class="ring"><b>⚙</b></span><em>CONFIGURACIÓN</em></button>
     <button class="dock-btn" data-dock="tema"><span class="ring"><b>◑</b></span><em>TEMA</em></button>
     <button class="dock-btn" data-dock="pantalla"><span class="ring"><b>⛶</b></span><em id="dockFsTxt">PANTALLA COMPLETA</em></button>
   </nav>
@@ -222,6 +238,72 @@
 
 <!-- Nombre flotante al pasar el cursor -->
 <div class="hover-tip hidden" id="hoverTip"></div>
+
+<!-- MODAL CONFIGURACIÓN DE ENLACES (lista + editor) -->
+<div class="modal-bg hidden" id="configModal">
+  <div class="modal-box config-box" role="dialog" aria-label="Configuración de enlaces">
+    <div class="modal-tabs">
+      <strong class="inf-title">⚙ CONFIGURACIÓN DE ENLACES</strong>
+      <span class="inf-fecha" id="cfgResumen"></span>
+      <button class="pill-btn" id="cfgClose" style="margin-left:auto">ESC ✕</button>
+    </div>
+    <div class="cfg-cols">
+      <!-- Lista -->
+      <div class="cfg-lista-col">
+        <div class="cfg-filtros" id="cfgFiltros">
+          <button data-f="todos" class="active">TODOS</button>
+          <button data-f="orbita">ÓRBITA</button>
+          <button data-f="organizador">ORGANIZADOR</button>
+          <button data-f="destacado">DESTACADOS</button>
+        </div>
+        <input class="hud-input" id="cfgBuscar" placeholder="Buscar enlace..." style="margin:6px 0">
+        <ul class="cfg-lista" id="cfgLista"></ul>
+        <button class="btn-ac" id="cfgNuevo" style="width:100%">+ NUEVO ENLACE</button>
+      </div>
+      <!-- Editor -->
+      <form class="cfg-editor" id="cfgForm" autocomplete="off">
+        <div class="cfg-prev">
+          <div class="cfg-icono" id="cfgIcono">?</div>
+          <div>
+            <strong id="cfgTitulo">Nuevo enlace</strong>
+            <small id="cfgSub">Completa los datos y guarda</small>
+          </div>
+        </div>
+        <label class="field-lbl" for="cfgNombre">NOMBRE</label>
+        <input class="hud-input" id="cfgNombre" required maxlength="40" placeholder="Ej: Portal QORVEX">
+        <label class="field-lbl">TIPO</label>
+        <div class="seg-tabs" id="cfgTipo">
+          <button type="button" data-tipo="WEB" class="active">WEB</button>
+          <button type="button" data-tipo="APP">APP</button>
+          <button type="button" data-tipo="CARPETA">CARPETA</button>
+        </div>
+        <label class="field-lbl" for="cfgUrl">DIRECCIÓN WEB / RUTA</label>
+        <input class="hud-input" id="cfgUrl" placeholder="https://www.ejemplo.com  ·  C:\Carpeta\archivo">
+        <label class="field-lbl" for="cfgLugar">UBICACIÓN</label>
+        <select class="hud-input" id="cfgLugar">
+          <option value="orbita">Órbita del núcleo</option>
+          <option value="organizador">Organizador (06)</option>
+          <option value="destacado">Acceso destacado (05)</option>
+        </select>
+        <label class="field-lbl">ICONO</label>
+        <div class="logo-row">
+          <label class="btn-ghost logo-pick" title="Logo propio (tiene prioridad sobre el icono automático)">
+            <span id="cfgLogoTxt">⊕ SUBIR LOGO PROPIO</span>
+            <input type="file" id="cfgLogo" accept="image/*" hidden>
+          </label>
+          <button type="button" class="btn-ghost" id="cfgLogoQuitar" title="Quitar logo propio">QUITAR</button>
+          <label class="solo-chk"><input type="checkbox" id="cfgSolo"> Solo icono</label>
+        </div>
+        <p class="cfg-ayuda">Los enlaces web toman solos el icono oficial del sitio (con internet). Si subes un logo propio, se usa ese. «Solo icono» oculta el nombre: aparece al pasar el cursor.</p>
+        <div class="cfg-btns">
+          <button type="submit" class="btn-ac" id="cfgGuardar">✓ GUARDAR</button>
+          <button type="button" class="btn-ghost" id="cfgAbrir">ABRIR ↗</button>
+          <button type="button" class="btn-ghost cfg-del" id="cfgEliminar">ELIMINAR</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 
 <!-- MODAL INFORME -->
 <div class="modal-bg hidden" id="informeModal">

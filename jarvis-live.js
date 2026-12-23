@@ -1,6 +1,6 @@
 /* =====================================================================
    J.A.R.V.I.S. LIVE COCKPIT · motor (sin voz, sin Python)
-   - Núcleo molecular 3D (canvas) que gira solo y se arrastra
+   - Núcleo tipo reactor (SVG) con órbita giratoria de enlaces
    - Carrusel orbital de enlaces (← / → / clic en índice)
    - Reloj circular + calendario del mes
    - Barra de órdenes en español con sugerencias (Ctrl+K)
@@ -188,11 +188,38 @@
     { nombre: "Calculadora", tipo: "APP", url: "#calc" },
     { nombre: "Notas", tipo: "APP", url: "#notas" }
   ];
-  let items = loadJSON(KEYS.items, DEFAULT_ITEMS);
+  // Lista propia del Organizador (06) y de los Accesos destacados (05)
+  const DEFAULT_ORGANIZADOR = [
+    { nombre: "Outlook", tipo: "WEB", url: "https://outlook.office.com" },
+    { nombre: "Teams", tipo: "WEB", url: "https://teams.microsoft.com" },
+    { nombre: "OneDrive", tipo: "WEB", url: "https://onedrive.live.com" },
+    { nombre: "SharePoint", tipo: "WEB", url: "https://www.office.com/launch/sharepoint" },
+    { nombre: "Excel", tipo: "WEB", url: "https://www.office.com/launch/excel" },
+    { nombre: "Drive", tipo: "WEB", url: "https://drive.google.com" },
+    { nombre: "WhatsApp", tipo: "WEB", url: "https://web.whatsapp.com" },
+    { nombre: "Maps", tipo: "WEB", url: "https://maps.google.com" },
+    { nombre: "Traductor", tipo: "WEB", url: "https://translate.google.com" },
+    { nombre: "Calendario", tipo: "WEB", url: "https://calendar.google.com" }
+  ].map(it => ({ ...it, lugar: "organizador" }));
+  const DEFAULT_DESTACADOS = [
+    { nombre: "Microsoft 365", tipo: "WEB", url: "https://www.office.com" },
+    { nombre: "Clima", tipo: "WEB", url: "https://www.google.com/search?q=clima" }
+  ].map(it => ({ ...it, lugar: "destacado" }));
+  const LUGARES = ["orbita", "organizador", "destacado"];
+  const NOMBRE_LUGAR = { orbita: "Órbita", organizador: "Organizador", destacado: "Destacado" };
+  const MAX_DEST = 4, POR_PAG = 9;
+
+  let items = loadJSON(KEYS.items, DEFAULT_ITEMS).map(it => ({ ...it, lugar: LUGARES.includes(it.lugar) ? it.lugar : "orbita" }));
+  // Primera vez con esta versión: se agregan los enlaces de ejemplo del organizador y destacados
+  if (!localStorage.getItem("jv_org_v1")) {
+    if (!items.some(it => it.lugar === "organizador")) items.push(...DEFAULT_ORGANIZADOR);
+    if (!items.some(it => it.lugar === "destacado")) items.push(...DEFAULT_DESTACADOS);
+    localStorage.setItem("jv_org_v1", "1");
+    saveJSON(KEYS.items, items);
+  }
   let activeIdx = 0;
-  let addTipo = "WEB";
-  let editIdx = null;     // índice que se está editando en 05
-  let addLogoData = null; // logo elegido en 05 (dataURL reducido)
+  const lista = lugar => items.filter(it => it.lugar === lugar);
+  const orbita = () => lista("orbita");
 
   /* Guardado único de enlaces: navegador + carpeta (txt/csv) */
   function saveItems() {
@@ -200,78 +227,323 @@
     programarArchivos();
   }
 
-  const discHTML = it => it.logo ? `<img src="${esc(it.logo)}" alt="">` : esc(ini(it.nombre));
+  /* Icono: logo propio > icono oficial del sitio (favicon) > iniciales */
+  function hostDe(url) {
+    try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? u.hostname : ""; } catch { return ""; }
+  }
+  function discHTML(it) {
+    if (it.logo) return `<img src="${esc(it.logo)}" alt="">`;
+    const h = hostDe(it.url);
+    if (h) return `<img class="fav-auto" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(h)}&sz=64" data-ini="${esc(ini(it.nombre))}" alt="">`;
+    return `<span class="ico-ini">${esc(ini(it.nombre))}</span>`;
+  }
+  // Sin internet o sin icono: se cambian por las iniciales
+  document.addEventListener("error", e => {
+    const img = e.target;
+    if (img instanceof HTMLImageElement && img.classList.contains("fav-auto")) {
+      const s = document.createElement("span");
+      s.className = "ico-ini"; s.textContent = img.dataset.ini || "?";
+      img.replaceWith(s);
+    } else if (img instanceof SVGImageElement && img.classList.contains("fav-auto")) {
+      const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      t.setAttribute("class", "letra"); t.textContent = img.dataset.ini || "?";
+      img.replaceWith(t);
+    }
+  }, true);
 
-  function radioOrbita() {
-    const w = $("orbitWrap")?.clientWidth || 440;
-    return Math.round(w * 170 / 440);
+  /* ---------- Órbita SVG (estilo reactor): giro suave con inercia ---------- */
+  const NS = "http://www.w3.org/2000/svg";
+  const R_ORB = 330, SUAVIZADO = 0.16;
+  const giro = { theta: 0, objetivo: 0 };
+  function svgEl(tag, attrs = {}, padre = null) {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (padre) padre.appendChild(e);
+    return e;
+  }
+  const pasoOrb = () => 360 / Math.max(orbita().length, 1);
+
+  function construirDeco() {
+    const t = $("anilloTicks");
+    for (let i = 0; i < 120; i++) {
+      const largo = i % 10 === 0;
+      svgEl("line", { x1: 0, y1: largo ? -470 : -478, x2: 0, y2: -492, class: "tick" + (largo ? " largo" : ""), transform: `rotate(${i * 3})` }, t);
+    }
+    const f = $("ticksFinos");
+    for (let i = 0; i < 72; i++) svgEl("line", { x1: 0, y1: -204, x2: 0, y2: i % 6 ? -212 : -222, class: "tick", transform: `rotate(${i * 5})` }, f);
+    const b = $("bobinas");
+    for (let i = 0; i < 12; i++) svgEl("rect", { x: -13, y: -154, width: 26, height: 30, rx: 3, class: "bobina", transform: `rotate(${i * 30})` }, b);
+  }
+
+  // Icono del nodo: logo propio > icono web automático > iniciales
+  function iconoSVG(it, padre) {
+    const h = hostDe(it.url);
+    if (it.logo) { svgEl("image", { href: it.logo, x: -43, y: -43, width: 86, height: 86, "clip-path": "url(#clipNodo)", preserveAspectRatio: "xMidYMid slice" }, padre); return; }
+    if (h) { svgEl("image", { href: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(h)}&sz=64`, x: -24, y: -24, width: 48, height: 48, class: "fav-auto", "data-ini": ini(it.nombre) }, padre); return; }
+    svgEl("text", { class: "letra" }, padre).textContent = ini(it.nombre);
+  }
+
+  function aplicarGiro() {
+    const cont = $("items");
+    cont.setAttribute("transform", `rotate(${giro.theta})`);
+    const p = pasoOrb();
+    cont.querySelectorAll(".item").forEach(el => {
+      el.querySelector(".recto").setAttribute("transform", `rotate(${-(+el.dataset.i * p + giro.theta)})`);
+    });
+  }
+
+  function animarGiro() {
+    const d = giro.objetivo - giro.theta;
+    if (Math.abs(d) > 0.02) { giro.theta += d * SUAVIZADO; aplicarGiro(); }
+    else if (d !== 0) { giro.theta = giro.objetivo; aplicarGiro(); }
+    requestAnimationFrame(animarGiro);
+  }
+
+  // Lleva el objetivo de giro al enlace activo por el camino más corto
+  function girarA(i) {
+    let obj = -i * pasoOrb();
+    obj += Math.round((giro.objetivo - obj) / 360) * 360;
+    giro.objetivo = obj;
+  }
+
+  function iniciarOrbita() {
+    construirDeco();
+    const svg = $("orbita");
+    const anguloDe = e => {
+      const r = svg.getBoundingClientRect();
+      return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI;
+    };
+    let drag = null;
+    svg.addEventListener("pointerdown", e => {
+      if (e.button !== 0 || e.target.closest("#nucleo")) return;
+      drag = { a: anguloDe(e), acum: 0, base: giro.objetivo, x: e.clientX, y: e.clientY, movido: false, item: e.target.closest(".item") };
+      svg.setPointerCapture(e.pointerId);
+    });
+    svg.addEventListener("pointermove", e => {
+      if (!drag) return;
+      if (!drag.movido && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) { drag.movido = true; svg.classList.add("arrastrando"); }
+      if (!drag.movido) return;
+      const a = anguloDe(e);
+      let d = a - drag.a; if (d > 180) d -= 360; if (d < -180) d += 360;
+      drag.acum += d; drag.a = a;
+      giro.objetivo = drag.base + drag.acum; giro.theta = giro.objetivo; aplicarGiro();
+      const n = orbita().length;
+      const sel = n ? ((Math.round(-giro.objetivo / pasoOrb()) % n) + n) % n : 0;
+      if (sel !== activeIdx) { activeIdx = sel; updateSelection(false); }
+    });
+    const soltar = () => {
+      if (!drag) return;
+      svg.classList.remove("arrastrando");
+      if (drag.movido) { giro.objetivo = Math.round(giro.objetivo / pasoOrb()) * pasoOrb(); }
+      else if (drag.item) {
+        const i = +drag.item.dataset.i;
+        if (i === activeIdx) abrirItem(orbita()[i]); else { activeIdx = i; updateSelection(); }
+      }
+      drag = null;
+    };
+    svg.addEventListener("pointerup", soltar);
+    svg.addEventListener("pointercancel", soltar);
+
+    let ultimo = 0;
+    document.querySelector(".hud-stage").addEventListener("wheel", e => {
+      e.preventDefault();
+      const ahora = performance.now();
+      if (ahora - ultimo < 90) return;
+      ultimo = ahora;
+      activeIdx += (e.deltaY > 0 || e.deltaX > 0) ? 1 : -1;
+      updateSelection();
+    }, { passive: false });
+
+    $("nucleo").addEventListener("click", fraseNucleo);
+    $("nucleo").addEventListener("keydown", e => { if (e.key === "Enter") { e.stopPropagation(); fraseNucleo(); } });
+    requestAnimationFrame(animarGiro);
+  }
+
+  function renderTodo() {
+    renderOrbital();
+    renderDestacados();
+    renderOrganizador();
+    if (!$("configModal").classList.contains("hidden")) renderCfgLista();
   }
 
   function renderOrbital() {
-    const ring = $("orbitRing");
-    if (!ring) return;
-    ring.innerHTML = "";
-    items.forEach((it, idx) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "orb-node" + (idx === activeIdx ? " active" : "") + (it.logo && it.solo ? " solo" : "");
-      btn.dataset.tipNombre = it.nombre;
-      btn.dataset.tipSub = it.url || it.tipo;
-      btn.innerHTML = `<span class="orb-disc">${discHTML(it)}</span><span class="orb-label">${esc(it.nombre)}</span>`;
-      btn.addEventListener("click", () => {
-        if (idx === activeIdx) abrirItem(it);
-        else { activeIdx = idx; updateSelection(); }
-      });
-      ring.appendChild(btn);
+    const cont = $("items");
+    if (!cont) return;
+    cont.innerHTML = "";
+    const orb = orbita();
+    const p = pasoOrb();
+    const escala = orb.length > 14 ? Math.max(0.65, 14 / orb.length) : 1;
+    orb.forEach((it, i) => {
+      const pos = svgEl("g", { class: "item" + (it.solo ? " solo" : ""), "data-i": i, transform: `rotate(${i * p}) translate(0 ${-R_ORB})` }, cont);
+      const recto = svgEl("g", { class: "recto" }, pos);
+      const nodo = svgEl("g", { class: "nodo", transform: `scale(${escala})` }, recto);
+      const interior = svgEl("g", { "data-tip-nombre": it.nombre, "data-tip-sub": it.url || it.tipo }, nodo);
+      svgEl("circle", { r: 54, class: "aro-nodo" }, interior);
+      svgEl("circle", { r: 44, class: "fondo-nodo" }, interior);
+      iconoSVG(it, interior);
+      const nom = svgEl("text", { y: 80, class: "nombre" }, nodo);
+      nom.textContent = it.nombre.length > 14 ? it.nombre.slice(0, 13) + "…" : it.nombre;
+      svgEl("text", { y: 98, class: "tipo" }, nodo).textContent = it.tipo || "WEB";
     });
+    giro.objetivo = Math.round(giro.objetivo / p) * p;
+    giro.theta = giro.objetivo;
+    aplicarGiro();
 
-    // Índice 06
-    $("idxCount").textContent = String(items.length);
-    $("indexList").innerHTML = items.map((it, i) => `
-      <li class="${i === activeIdx ? "active" : ""}" data-i="${i}">
-        <em>${String(i + 1).padStart(2, "0")}</em>
-        <span>${esc(it.nombre)}</span>
-        <small>${esc(it.tipo)}</small>
-      </li>`).join("");
-    $("indexList").querySelectorAll("li").forEach(li => {
-      li.addEventListener("click", () => { activeIdx = +li.dataset.i; updateSelection(); });
-      li.addEventListener("dblclick", () => abrirItem(items[+li.dataset.i]));
-    });
-
-    // Favoritos 03 (primeros 8)
-    $("favGrid").innerHTML = items.slice(0, 8).map((it, i) => `
+    // Favoritos 03 (primeros 8 de la órbita)
+    $("favGrid").innerHTML = orb.slice(0, 8).map((it, i) => `
       <button type="button" class="fav-tile${it.logo && it.solo ? " solo" : ""}" data-fi="${i}" data-tip-nombre="${esc(it.nombre)}" data-tip-sub="${esc(it.url || it.tipo)}">
         <span class="fav-ico">${discHTML(it)}</span>
         <span class="fav-nom">${esc(it.nombre.length > 9 ? it.nombre.slice(0, 8) + "…" : it.nombre)}</span>
       </button>`).join("");
     $("favGrid").querySelectorAll("button").forEach(b => {
-      b.addEventListener("click", () => abrirItem(items[+b.dataset.fi]));
+      b.addEventListener("click", () => abrirItem(orb[+b.dataset.fi]));
     });
 
     updateSelection();
   }
 
-  function updateSelection() {
-    if (!items.length) return;
-    activeIdx = (activeIdx + items.length) % items.length;
-    const it = items[activeIdx];
-    const R = radioOrbita();
-
-    const step = 360 / items.length;
-    const rot = -activeIdx * step;
-    $("orbitRing").style.transform = `rotate(${rot}deg)`;
-    document.querySelectorAll(".orb-node").forEach((el, i) => {
-      const rad = (((i / items.length) * 360 - 90) * Math.PI) / 180;
-      el.style.transform = `translate(${Math.cos(rad) * R}px, ${Math.sin(rad) * R}px) rotate(${-rot}deg)`;
-      el.classList.toggle("active", i === activeIdx);
-    });
-    document.querySelectorAll("#indexList li").forEach((el, i) => el.classList.toggle("active", i === activeIdx));
+  function updateSelection(girar = true) {
+    const orb = orbita();
+    if (!orb.length) {
+      $("selBadge").textContent = "+";
+      $("selNombre").textContent = "Sin enlaces en la órbita";
+      $("selTipo").textContent = "—";
+      $("selUrl").textContent = "Agrégalos desde ⚙ Configuración";
+      $("orbitCounter").textContent = "00 / 00";
+      return;
+    }
+    activeIdx = (activeIdx + orb.length) % orb.length;
+    const it = orb[activeIdx];
+    if (girar) girarA(activeIdx);
+    document.querySelectorAll("#items .item").forEach(el => el.classList.toggle("sel", +el.dataset.i === activeIdx));
 
     $("selBadge").innerHTML = discHTML(it);
     $("selNombre").textContent = it.nombre;
     $("selTipo").textContent = it.tipo;
     $("selUrl").textContent = it.url || "Sin ruta";
-    $("orbitCounter").textContent = `${String(activeIdx + 1).padStart(2, "0")} / ${String(items.length).padStart(2, "0")}`;
+    $("orbitCounter").textContent = `${String(activeIdx + 1).padStart(2, "0")} / ${String(orb.length).padStart(2, "0")}`;
+  }
+
+  /* ---------- 05 Accesos destacados (4 botones anchos) ---------- */
+  function renderDestacados() {
+    const dest = lista("destacado").slice(0, MAX_DEST);
+    const cont = $("destList");
+    cont.innerHTML = "";
+    for (let i = 0; i < MAX_DEST; i++) {
+      const it = dest[i];
+      const b = document.createElement("button");
+      b.type = "button";
+      if (it) {
+        b.className = "dest-btn";
+        b.dataset.tipNombre = it.nombre;
+        b.dataset.tipSub = it.url || it.tipo;
+        b.innerHTML = `<span class="d-ico">${discHTML(it)}</span><span class="d-txt"><b>${esc(it.nombre)}</b><small>${esc(it.url || "Sin dirección")}</small></span><span class="d-edit" title="Editar">✎</span>`;
+        b.addEventListener("click", e => {
+          if (e.target.closest(".d-edit")) abrirConfig(it);
+          else abrirItem(it);
+        });
+      } else {
+        b.className = "dest-btn libre";
+        b.innerHTML = `<span class="d-ico">+</span><span class="d-txt"><b>Espacio libre</b><small>Clic para agregar un acceso destacado</small></span>`;
+        b.addEventListener("click", () => abrirConfig(null, "destacado"));
+      }
+      cont.appendChild(b);
+    }
+  }
+
+  /* ---------- 06 Organizador: 9 por página, con páginas ---------- */
+  let orgPag = 0;
+  function totalPaginas() { return Math.max(1, Math.ceil((lista("organizador").length + 1) / POR_PAG)); }
+
+  function renderOrganizador() {
+    const org = lista("organizador");
+    const pags = totalPaginas();
+    orgPag = Math.min(orgPag, pags - 1);
+    const track = $("orgTrack");
+    track.innerHTML = "";
+    for (let p = 0; p < pags; p++) {
+      const page = document.createElement("div");
+      page.className = "org-page";
+      for (let k = 0; k < POR_PAG; k++) {
+        const i = p * POR_PAG + k;
+        const it = org[i];
+        const b = document.createElement("button");
+        b.type = "button";
+        if (it) {
+          b.className = "org-tile" + (it.solo ? " solo" : "");
+          b.dataset.tipNombre = it.nombre;
+          b.dataset.tipSub = it.url || it.tipo;
+          b.innerHTML = `<span class="o-ico">${discHTML(it)}</span><span class="o-nom">${esc(it.nombre)}</span>`;
+          b.addEventListener("click", () => { if (!orgSwipe.movio) abrirItem(it); });
+          b.addEventListener("contextmenu", e => { e.preventDefault(); abrirConfig(it); });
+        } else if (i === org.length) {
+          b.className = "org-tile libre";
+          b.innerHTML = `<span class="o-ico">+</span><span class="o-nom">Agregar</span>`;
+          b.addEventListener("click", () => { if (!orgSwipe.movio) abrirConfig(null, "organizador"); });
+        } else {
+          b.className = "org-tile libre";
+          b.style.visibility = "hidden";
+          b.tabIndex = -1;
+        }
+        page.appendChild(b);
+      }
+      track.appendChild(page);
+    }
+    $("orgDots").innerHTML = Array.from({ length: pags }, (_, p) => `<i class="${p === orgPag ? "on" : ""}" data-p="${p}" title="Página ${p + 1}"></i>`).join("");
+    irPagina(orgPag, false);
+  }
+
+  function irPagina(p, animar = true) {
+    const pags = totalPaginas();
+    orgPag = Math.max(0, Math.min(pags - 1, p));
+    const track = $("orgTrack");
+    if (!animar) track.style.transition = "none";
+    track.style.transform = `translateX(${-orgPag * 100}%)`;
+    if (!animar) { void track.offsetWidth; track.style.transition = ""; }
+    $("orgPag").textContent = `${orgPag + 1} / ${pags}`;
+    $("orgDots").querySelectorAll("i").forEach((d, i) => d.classList.toggle("on", i === orgPag));
+    $("orgPrev").disabled = orgPag === 0;
+    $("orgNext").disabled = orgPag === pags - 1;
+  }
+
+  // Desplazar páginas: botones, puntos, rueda del mouse y arrastre
+  const orgSwipe = { x: 0, activo: false, movio: false };
+  function iniciarOrganizador() {
+    $("orgPrev").addEventListener("click", () => irPagina(orgPag - 1));
+    $("orgNext").addEventListener("click", () => irPagina(orgPag + 1));
+    $("orgDots").addEventListener("click", e => { const d = e.target.closest("i[data-p]"); if (d) irPagina(+d.dataset.p); });
+    const view = $("orgView");
+    let ruedaT = 0;
+    view.addEventListener("wheel", e => {
+      e.preventDefault();
+      if (Date.now() - ruedaT < 380) return;
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (Math.abs(d) < 8) return;
+      ruedaT = Date.now();
+      irPagina(orgPag + (d > 0 ? 1 : -1));
+    }, { passive: false });
+    view.addEventListener("pointerdown", e => { orgSwipe.x = e.clientX; orgSwipe.activo = true; orgSwipe.movio = false; });
+    view.addEventListener("pointermove", e => {
+      if (!orgSwipe.activo) return;
+      const dx = e.clientX - orgSwipe.x;
+      if (Math.abs(dx) > 8) {
+        orgSwipe.movio = true;
+        const t = $("orgTrack");
+        t.style.transition = "none";
+        t.style.transform = `translateX(calc(${-orgPag * 100}% + ${dx}px))`;
+      }
+    });
+    const soltar = e => {
+      if (!orgSwipe.activo) return;
+      orgSwipe.activo = false;
+      const dx = e.clientX - orgSwipe.x;
+      $("orgTrack").style.transition = "";
+      if (orgSwipe.movio && Math.abs(dx) > 40) irPagina(orgPag + (dx < 0 ? 1 : -1));
+      else irPagina(orgPag);
+      setTimeout(() => { orgSwipe.movio = false; }, 0);
+    };
+    view.addEventListener("pointerup", soltar);
+    view.addEventListener("pointerleave", soltar);
   }
 
   function abrirItem(it) {
@@ -317,39 +589,44 @@
     const lineas = [
       "# J.A.R.V.I.S. · Enlaces guardados",
       `# Actualizado: ${f}`,
-      "# Formato: NOMBRE | TIPO | DIRECCIÓN",
-      "# Puedes editar este archivo a mano: el panel lo lee al abrirse.",
+      "# Formato: NOMBRE | TIPO | DIRECCIÓN | UBICACIÓN",
+      "# UBICACIÓN: orbita, organizador o destacado (máx. 4 destacados)",
+      "# Puedes editar este archivo a mano: el panel lo lee al conectar la carpeta.",
       ""
     ];
-    for (const t of ["WEB", "APP", "CARPETA"]) {
-      const grupo = items.filter(it => (it.tipo || "WEB") === t);
+    for (const lugar of LUGARES) {
+      const grupo = lista(lugar);
       if (!grupo.length) continue;
-      lineas.push(`## ${t}`);
-      grupo.forEach(it => lineas.push(`${it.nombre} | ${t} | ${it.url || ""}`));
+      lineas.push(`## ${NOMBRE_LUGAR[lugar].toUpperCase()}`);
+      grupo.forEach(it => lineas.push(`${it.nombre} | ${it.tipo || "WEB"} | ${it.url || ""} | ${lugar}`));
       lineas.push("");
     }
-    const otros = items.filter(it => !["WEB", "APP", "CARPETA"].includes(it.tipo || "WEB"));
-    otros.forEach(it => lineas.push(`${it.nombre} | ${it.tipo} | ${it.url || ""}`));
     return lineas.join("\r\n");
   }
 
   function textoCSV() {
     const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const filas = ["sep=,", "Nombre,Tipo,Direccion"];
-    items.forEach(it => filas.push([q(it.nombre), q(it.tipo), q(it.url)].join(",")));
+    const filas = ["sep=,", "Nombre,Tipo,Direccion,Ubicacion"];
+    LUGARES.forEach(l => lista(l).forEach(it => filas.push([q(it.nombre), q(it.tipo), q(it.url), q(NOMBRE_LUGAR[l])].join(","))));
     return "\ufeff" + filas.join("\r\n");
   }
 
+  // Compatible con el formato anterior (sin UBICACIÓN): esos enlaces van a la órbita
   function parseTXT(txt) {
     const out = [];
+    let conLugar = false;
     for (const raw of txt.split(/\r?\n/)) {
       const l = raw.trim();
       if (!l || l.startsWith("#")) continue;
       const p = l.split("|").map(s => s.trim());
       if (!p[0]) continue;
       const tipo = (p[1] || "WEB").toUpperCase();
-      out.push({ nombre: p[0].slice(0, 40), tipo: ["WEB", "APP", "CARPETA"].includes(tipo) ? tipo : "WEB", url: p.slice(2).join(" | ") });
+      let lugar = "orbita";
+      const ult = norm(p[p.length - 1] || "");
+      if (p.length >= 4 && LUGARES.includes(ult)) { lugar = ult; p.pop(); conLugar = true; }
+      out.push({ nombre: p[0].slice(0, 40), tipo: ["WEB", "APP", "CARPETA"].includes(tipo) ? tipo : "WEB", url: p.slice(2).join(" | "), lugar });
     }
+    out.conLugar = conLugar;
     return out;
   }
 
@@ -389,13 +666,17 @@
     } catch { /* aún no existe */ }
     if (leidos && leidos.length) {
       const logos = new Map(items.map(it => [norm(it.nombre), it]));
-      items = leidos.map(it => {
+      const nuevos = leidos.map(it => {
         const prev = logos.get(norm(it.nombre));
         return prev && prev.logo ? { ...it, logo: prev.logo, solo: prev.solo } : it;
       });
-      activeIdx = 0;
+      // Archivo antiguo sin ubicación: reemplaza la órbita y conserva organizador/destacados
+      items = leidos.conLugar ? nuevos : [...nuevos, ...items.filter(it => it.lugar !== "orbita")];
+      let d = 0;
+      items = items.filter(it => it.lugar !== "destacado" || ++d <= MAX_DEST);
+      activeIdx = 0; orgPag = 0;
       saveJSON(KEYS.items, items);
-      renderOrbital(); tick();
+      renderTodo(); tick();
       responder(`Carpeta «${carpeta.dir.name}» conectada. Cargué ${items.length} enlaces de ${ARCH_TXT}.`);
     } else {
       responder(`Carpeta «${carpeta.dir.name}» conectada. Ahí guardaré ${ARCH_TXT} y ${ARCH_CSV}.`);
@@ -514,90 +795,18 @@
     ctx.stroke(); ctx.globalAlpha = 1;
   }
 
-  /* Núcleo molecular: esfera de puntos conectados (fibonacci) con giro y arrastre */
-  const orb = { pts: [], rx: -0.35, ry: 0, vx: 0, vy: 0.0045, drag: false, lx: 0, ly: 0, movio: false };
-  function iniciarOrbe() {
-    const N = 170, golden = Math.PI * (3 - Math.sqrt(5));
-    for (let i = 0; i < N; i++) {
-      const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), th = golden * i;
-      orb.pts.push([Math.cos(th) * r, y, Math.sin(th) * r]);
-    }
-    // Pares de vecinos cercanos (se calculan una vez)
-    orb.pares = [];
-    for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
-      const a = orb.pts[i], b = orb.pts[j];
-      const d = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
-      if (d < 0.085) orb.pares.push([i, j]);
-    }
-    const c = $("orbCanvas");
-    c.addEventListener("pointerdown", e => { orb.drag = true; orb.movio = false; orb.lx = e.clientX; orb.ly = e.clientY; c.setPointerCapture(e.pointerId); });
-    c.addEventListener("pointermove", e => {
-      if (!orb.drag) return;
-      const dx = e.clientX - orb.lx, dy = e.clientY - orb.ly;
-      if (Math.abs(dx) + Math.abs(dy) > 2) orb.movio = true;
-      orb.ry += dx * 0.01; orb.rx += dy * 0.01;
-      orb.vy = dx * 0.002; orb.vx = dy * 0.002;
-      orb.lx = e.clientX; orb.ly = e.clientY;
-    });
-    c.addEventListener("pointerup", () => {
-      orb.drag = false;
-      if (!orb.movio) fraseNucleo();
-    });
-  }
-
-  function drawOrb(ctx, w, h, t) {
-    const cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.42;
-    const ac = accentHex();
-    ctx.clearRect(0, 0, w, h);
-    if (!orb.drag) {
-      orb.ry += orb.vy * (activo ? 3 : 1);
-      orb.rx += orb.vx;
-      orb.vx *= 0.96;
-      orb.vy += (0.0045 - orb.vy) * 0.02; // vuelve al giro normal
-    }
-    const cxr = Math.cos(orb.rx), sxr = Math.sin(orb.rx), cyr = Math.cos(orb.ry), syr = Math.sin(orb.ry);
-    const pulso = 1 + Math.sin(t * (activo ? 7 : 1.6)) * (activo ? 0.035 : 0.015);
-    const P = orb.pts.map(([x, y, z]) => {
-      const x1 = x * cyr + z * syr, z1 = -x * syr + z * cyr;
-      const y2 = y * cxr - z1 * sxr, z2 = y * sxr + z1 * cxr;
-      return [cx + x1 * R * pulso, cy + y2 * R * pulso, z2];
-    });
-    // Halo
-    const g = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.25);
-    g.addColorStop(0, ac + "55"); g.addColorStop(0.55, ac + "14"); g.addColorStop(1, "transparent");
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R * 1.25, 0, Math.PI * 2); ctx.fill();
-    // Enlaces
-    ctx.strokeStyle = ac; ctx.lineWidth = 0.7;
-    for (const [i, j] of orb.pares) {
-      const a = P[i], b = P[j], z = (a[2] + b[2]) / 2;
-      ctx.globalAlpha = 0.08 + (z + 1) * 0.22;
-      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-    }
-    // Nodos
-    ctx.fillStyle = "#fff";
-    for (const p of P) {
-      const k = (p[2] + 1) / 2;
-      ctx.globalAlpha = 0.25 + k * 0.75;
-      ctx.beginPath(); ctx.arc(p[0], p[1], 0.8 + k * 1.9, 0, Math.PI * 2); ctx.fill();
-    }
-    // Anillo ecuatorial que gira
-    ctx.globalAlpha = 0.55; ctx.strokeStyle = ac; ctx.lineWidth = 1.4;
-    ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 30;
-    ctx.beginPath(); ctx.ellipse(cx, cy, R * 1.1, R * 0.32, -0.35, 0, Math.PI * 2); ctx.stroke();
-    ctx.setLineDash([]); ctx.globalAlpha = 1;
-  }
-
   let activo = false, activoT = null;
   function marcarActivo(ms) {
     activo = true;
     $("coreSub").textContent = "PROCESANDO";
+    $("nucleo").classList.add("hablando");
     clearTimeout(activoT);
-    activoT = setTimeout(() => { activo = false; $("coreSub").textContent = "EN ESPERA"; }, ms);
+    activoT = setTimeout(() => { activo = false; $("coreSub").textContent = "EN ESPERA"; $("nucleo").classList.remove("hablando"); }, ms);
   }
 
   function iniciarAnimaciones() {
-    const radarC = $("radarCanvas"), globeC = $("globeCanvas"), waveC = $("waveCanvas"), orbC = $("orbCanvas");
-    const rCtx = radarC?.getContext("2d"), gCtx = globeC?.getContext("2d"), wCtx = waveC?.getContext("2d"), oCtx = orbC?.getContext("2d");
+    const radarC = $("radarCanvas"), globeC = $("globeCanvas"), waveC = $("waveCanvas");
+    const rCtx = radarC?.getContext("2d"), gCtx = globeC?.getContext("2d"), wCtx = waveC?.getContext("2d");
     const vb = $("voiceBars");
     const bars = [];
     for (let i = 0; i < 22; i++) { const el = document.createElement("i"); vb.appendChild(el); bars.push(el); }
@@ -614,7 +823,6 @@
       if (rCtx) drawRadar(rCtx, radarC.width, radarC.height, t);
       if (gCtx) drawGlobe(gCtx, globeC.width, globeC.height, t);
       if (wCtx) drawWave(wCtx, waveC.width, waveC.height, t);
-      if (oCtx) drawOrb(oCtx, orbC.width, orbC.height, t);
       for (let i = 0; i < bars.length; i++) {
         const amp = activo ? 28 + Math.abs(Math.sin(t * 14 + i * 0.6)) * 70 : 12 + Math.abs(Math.sin(t * 3.2 + i * 0.45)) * 32;
         bars[i].style.height = `${Math.round(amp)}%`;
@@ -667,6 +875,7 @@
     { k: "buscar", ej: "buscar clima en Monterrey", d: "Busca en Google" },
     { k: "youtube", ej: "youtube música", d: "Busca en YouTube" },
     { k: "informe", ej: "informe", d: "Abre el informe del sistema" },
+    { k: "configuracion", ej: "configuracion", d: "Edita todos los enlaces" },
     { k: "notas", ej: "notas", d: "Abre tus notas" },
     { k: "album", ej: "album", d: "Abre el álbum" },
     { k: "calculadora", ej: "calculadora", d: "Abre la calculadora" },
@@ -684,7 +893,7 @@
     const resto = q.replace(/^\S+\s*/, "").trim();
 
     if (/^(ayuda|comandos|ordenes|\?)$/.test(l)) {
-      responder("Órdenes: abre <enlace> · nota <texto> · buscar <texto> · youtube <texto> · informe · notas · album · calculadora · carpeta · pantalla completa · tema rojo/azul · hora.");
+      responder("Órdenes: abre <enlace> · nota <texto> · buscar <texto> · youtube <texto> · informe · configuracion · notas · album · calculadora · carpeta · pantalla completa · tema rojo/azul · hora.");
       return;
     }
     if (/\brojo\b/.test(l) && /^(tema|modo|rojo)/.test(l)) { setTema("rojo"); responder("Modo táctico rojo activado, señor."); return; }
@@ -709,6 +918,7 @@
     }
     if (/^(informe|reporte|tablero|estado)$/.test(l)) { abrirInforme(); responder("Informe del sistema en pantalla, señor."); return; }
     if (/^pantalla/.test(l)) { pantallaCompleta(); return; }
+    if (/^(config|configuracion|configurar|ajustes|editar enlaces)$/.test(l)) { abrirConfig(); responder("Panel de configuración abierto, señor."); return; }
     if (/^(carpeta|enlaces|carpeta de enlaces)$/.test(l)) { clicCarpeta(); return; }
     if (/^(hora|fecha|que hora es)/.test(l)) {
       const d = new Date();
@@ -724,9 +934,15 @@
     const match = items.find(it => norm(it.nombre) === nombre)
       || items.find(it => norm(it.nombre).startsWith(nombre))
       || items.find(it => nombre.includes(norm(it.nombre)) || norm(it.nombre).includes(nombre));
-    if (match) { activeIdx = items.indexOf(match); updateSelection(); abrirItem(match); return; }
+    if (match) { enfocar(match); abrirItem(match); return; }
 
     responder(`No encontré «${q}» entre sus enlaces. Use «buscar ${q}» para buscarlo en la web, señor.`);
+  }
+
+  // Lleva la vista al enlace: gira la órbita o cambia de página en el organizador
+  function enfocar(it) {
+    if (it.lugar === "orbita") { activeIdx = orbita().indexOf(it); updateSelection(); }
+    else if (it.lugar === "organizador") irPagina(Math.floor(lista("organizador").indexOf(it) / POR_PAG));
   }
 
   /* Sugerencias mientras se escribe */
@@ -738,7 +954,7 @@
     const n = norm(v);
     const nombre = norm(v.replace(/^(abre|abrir|abra)\s+/i, ""));
     const enl = items.filter(it => norm(it.nombre).includes(nombre)).slice(0, 6)
-      .map(it => ({ k: it.tipo, t: it.nombre, s: it.url || "", run: () => { activeIdx = items.indexOf(it); updateSelection(); abrirItem(it); } }));
+      .map(it => ({ k: it.tipo, t: it.nombre, s: it.url || "", run: () => { enfocar(it); abrirItem(it); } }));
     const ord = ORDENES.filter(o => o.k.startsWith(n.split(" ")[0]) || norm(o.ej).startsWith(n)).slice(0, 4)
       .map(o => ({ k: "ORDEN", t: o.ej, s: o.d, run: null, fill: o.ej }));
     sugs = [...enl, ...ord];
@@ -758,7 +974,7 @@
 
   /* ---------- Informe del sistema ---------- */
   function abrirInforme() {
-    const porTipo = ["WEB", "APP", "CARPETA"].map(t => [t, items.filter(it => it.tipo === t).length]);
+    const porTipo = [...["WEB", "APP", "CARPETA"].map(t => [t, items.filter(it => it.tipo === t).length]), ...LUGARES.map(l => [NOMBRE_LUGAR[l].toUpperCase(), lista(l).length])];
     const maxT = Math.max(1, ...porTipo.map(p => p[1]));
     const sinDir = items.filter(it => !it.url);
     const conLogo = items.filter(it => it.logo).length;
@@ -779,7 +995,7 @@
       </div>
       <div class="inf-cols">
         <div class="inf-sec">
-          <h4>Enlaces por tipo</h4>
+          <h4>Enlaces por tipo y ubicación</h4>
           ${porTipo.map(([t, n]) => `<div class="inf-bar"><span>${t}</span><div class="tr"><i style="width:${(n / maxT) * 100}%"></i></div><b>${n}</b></div>`).join("")}
           <h4 style="margin-top:12px">Carpeta de enlaces</h4>
           <div style="font-size:13px;line-height:1.5">${estadoCarpeta}</div>
@@ -862,7 +1078,7 @@
     if (tab === "correos") renderCorreos();
     if (tab === "album") pintarAlb();
   }
-  const cerrarModales = () => { $("appsModal").classList.add("hidden"); $("informeModal").classList.add("hidden"); };
+  const cerrarModales = () => ["appsModal", "informeModal", "configModal"].forEach(id => $(id).classList.add("hidden"));
 
   /* ---------- 05 Agregar / editar enlace (con logo opcional) ---------- */
   function reducirLogo(file) {
@@ -883,34 +1099,181 @@
     });
   }
 
+  /* ---------- Panel de configuración: lista + editor ---------- */
+  const cfg = { sel: null, tipo: "WEB", logo: undefined, filtro: "todos", lugarNuevo: "organizador" };
+
   function setTipo(t) {
-    addTipo = t;
-    document.querySelectorAll(".seg-tabs button").forEach(x => x.classList.toggle("active", x.dataset.tipo === t));
+    cfg.tipo = t;
+    document.querySelectorAll("#cfgTipo button").forEach(x => x.classList.toggle("active", x.dataset.tipo === t));
   }
 
-  function modoEditar(idx) {
-    const it = items[idx];
-    if (!it) return;
-    editIdx = idx;
-    $("addNombre").value = it.nombre;
-    $("addUrl").value = it.url || "";
+  function abrirConfig(it = null, lugarNuevo = null) {
+    cerrarModales();
+    $("configModal").classList.remove("hidden");
+    if (it) cfgCargar(it);
+    else cfgNuevo(lugarNuevo || (cfg.filtro !== "todos" ? cfg.filtro : "organizador"));
+    renderCfgLista();
+    setTimeout(() => $("cfgNombre").focus(), 30);
+  }
+
+  function renderCfgLista() {
+    const q = norm($("cfgBuscar").value.trim());
+    const grupos = cfg.filtro === "todos" ? LUGARES : [cfg.filtro];
+    const ul = $("cfgLista");
+    ul.innerHTML = "";
+    grupos.forEach(lugar => {
+      const del = lista(lugar);
+      const vis = del.filter(it => !q || norm(it.nombre + " " + (it.url || "")).includes(q));
+      const extra = lugar === "destacado" ? ` · ${del.length}/${MAX_DEST}` : "";
+      const h = document.createElement("li");
+      h.className = "grupo";
+      h.textContent = `${NOMBRE_LUGAR[lugar]} (${del.length})${extra}`;
+      ul.appendChild(h);
+      vis.forEach(it => {
+        const pos = del.indexOf(it);
+        const li = document.createElement("li");
+        li.className = "it" + (it === cfg.sel ? " sel" : "");
+        li.innerHTML = `<span class="l-ico">${discHTML(it)}</span>
+          <span class="l-txt"><b>${esc(it.nombre)}</b><small>${esc(it.url || it.tipo)}</small></span>
+          <span class="l-mov"><button type="button" data-m="-1" title="Subir" ${pos === 0 || q ? "disabled" : ""}>▲</button><button type="button" data-m="1" title="Bajar" ${pos === del.length - 1 || q ? "disabled" : ""}>▼</button></span>`;
+        li.addEventListener("click", e => {
+          const m = e.target.closest("button[data-m]");
+          if (m) { e.stopPropagation(); moverItem(it, +m.dataset.m); return; }
+          cfgCargar(it); renderCfgLista();
+        });
+        ul.appendChild(li);
+      });
+      if (!vis.length) {
+        const v = document.createElement("li");
+        v.className = "vacio";
+        v.textContent = q ? "Sin coincidencias" : "Sin enlaces";
+        ul.appendChild(v);
+      }
+    });
+    const n = l => lista(l).length;
+    $("cfgResumen").textContent = `${items.length} ENLACES · ÓRBITA ${n("orbita")} · ORGANIZADOR ${n("organizador")} · DESTACADOS ${n("destacado")}/${MAX_DEST}`;
+    ul.querySelector(".sel")?.scrollIntoView({ block: "nearest" });
+  }
+
+  // Cambia el orden dentro de la misma ubicación
+  function moverItem(it, dir) {
+    const del = lista(it.lugar);
+    const otro = del[del.indexOf(it) + dir];
+    if (!otro) return;
+    const a = items.indexOf(it), b = items.indexOf(otro);
+    [items[a], items[b]] = [items[b], items[a]];
+    saveItems(); renderTodo();
+  }
+
+  function cfgPreview() {
+    const tmp = { nombre: $("cfgNombre").value.trim() || "?", url: $("cfgUrl").value.trim(), tipo: cfg.tipo };
+    const logo = cfg.logo === undefined ? cfg.sel?.logo : cfg.logo;
+    if (logo) tmp.logo = logo;
+    $("cfgIcono").innerHTML = discHTML(tmp);
+    $("cfgLogoTxt").textContent = logo ? "✓ LOGO PROPIO (CAMBIAR)" : "⊕ SUBIR LOGO PROPIO";
+    $("cfgLogoQuitar").disabled = !logo;
+  }
+
+  function cfgCargar(it) {
+    cfg.sel = it; cfg.logo = undefined;
+    $("cfgNombre").value = it.nombre;
+    $("cfgUrl").value = it.url || "";
+    $("cfgLugar").value = it.lugar;
+    $("cfgSolo").checked = !!it.solo;
+    $("cfgLogo").value = "";
     setTipo(it.tipo || "WEB");
-    addLogoData = it.logo || null;
-    $("addSolo").checked = !!it.solo;
-    $("addLogoTxt").textContent = it.logo ? "✓ LOGO (CAMBIAR)" : "⊕ LOGO (OPCIONAL)";
-    $("addTitulo").textContent = `Editar · ${it.nombre}`;
-    $("addSubmit").textContent = "✓ GUARDAR CAMBIOS";
-    $("addCancel").classList.remove("hidden");
-    $("addNombre").focus();
+    $("cfgTitulo").textContent = `Editar · ${it.nombre}`;
+    $("cfgSub").textContent = `${NOMBRE_LUGAR[it.lugar]} · ${it.tipo}`;
+    $("cfgGuardar").textContent = "✓ GUARDAR CAMBIOS";
+    $("cfgAbrir").disabled = false;
+    $("cfgEliminar").disabled = false;
+    cfgPreview();
   }
 
-  function limpiarForm() {
-    editIdx = null; addLogoData = null;
-    $("addNombre").value = ""; $("addUrl").value = ""; $("addSolo").checked = false; $("addLogo").value = "";
-    $("addLogoTxt").textContent = "⊕ LOGO (OPCIONAL)";
-    $("addTitulo").textContent = "Agregar enlace";
-    $("addSubmit").textContent = "+ AGREGAR AL ORGANIZADOR";
-    $("addCancel").classList.add("hidden");
+  function cfgNuevo(lugar = "organizador") {
+    cfg.sel = null; cfg.logo = undefined;
+    $("cfgNombre").value = ""; $("cfgUrl").value = "";
+    $("cfgLugar").value = lugar;
+    $("cfgSolo").checked = false;
+    $("cfgLogo").value = "";
+    setTipo("WEB");
+    $("cfgTitulo").textContent = "Nuevo enlace";
+    $("cfgSub").textContent = `Se agregará a: ${NOMBRE_LUGAR[lugar]}`;
+    $("cfgGuardar").textContent = "+ AGREGAR";
+    $("cfgAbrir").disabled = true;
+    $("cfgEliminar").disabled = true;
+    cfgPreview();
+  }
+
+  function cfgGuardar() {
+    const nombre = $("cfgNombre").value.trim();
+    if (!nombre) { $("cfgNombre").focus(); return; }
+    const lugar = $("cfgLugar").value;
+    const ocupados = lista("destacado").filter(x => x !== cfg.sel).length;
+    if (lugar === "destacado" && ocupados >= MAX_DEST) {
+      toast(`Los ${MAX_DEST} accesos destacados están ocupados. Mueve o elimina uno primero.`);
+      return;
+    }
+    const logo = cfg.logo === undefined ? cfg.sel?.logo : cfg.logo;
+    const datos = { nombre, tipo: cfg.tipo, url: $("cfgUrl").value.trim(), lugar };
+    if (logo) datos.logo = logo;
+    if ($("cfgSolo").checked) datos.solo = true;
+    let it;
+    if (cfg.sel) {
+      it = cfg.sel;
+      const cambioLugar = it.lugar !== lugar;
+      Object.keys(it).forEach(k => delete it[k]);
+      Object.assign(it, datos);
+      if (cambioLugar) { items.splice(items.indexOf(it), 1); items.push(it); }
+      responder(`Enlace «${nombre}» actualizado, señor.`);
+    } else {
+      it = datos;
+      items.push(it);
+      responder(`Acceso «${nombre}» agregado a ${NOMBRE_LUGAR[lugar]}.`);
+    }
+    if (lugar === "orbita") activeIdx = orbita().indexOf(it);
+    if (lugar === "organizador") orgPag = Math.floor(lista("organizador").indexOf(it) / POR_PAG);
+    saveItems();
+    cfgCargar(it);
+    renderTodo(); tick();
+    toast("Guardado");
+  }
+
+  function eliminarItem(it) {
+    if (!it || !confirm(`¿Eliminar «${it.nombre}»?`)) return false;
+    items.splice(items.indexOf(it), 1);
+    activeIdx = Math.max(0, activeIdx - (it.lugar === "orbita" ? 1 : 0));
+    saveItems(); renderTodo(); tick();
+    toast(`Eliminado: ${it.nombre}`);
+    return true;
+  }
+
+  function iniciarConfig() {
+    document.querySelectorAll("#cfgTipo button").forEach(b => b.addEventListener("click", () => { setTipo(b.dataset.tipo); cfgPreview(); }));
+    $("cfgFiltros").querySelectorAll("button[data-f]").forEach(b => b.addEventListener("click", () => {
+      cfg.filtro = b.dataset.f;
+      $("cfgFiltros").querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
+      renderCfgLista();
+    }));
+    $("cfgBuscar").addEventListener("input", renderCfgLista);
+    $("cfgNuevo").addEventListener("click", () => { cfgNuevo(cfg.filtro !== "todos" ? cfg.filtro : "organizador"); renderCfgLista(); $("cfgNombre").focus(); });
+    ["cfgNombre", "cfgUrl"].forEach(id => $(id).addEventListener("input", cfgPreview));
+    $("cfgLugar").addEventListener("change", () => { if (!cfg.sel) $("cfgSub").textContent = `Se agregará a: ${NOMBRE_LUGAR[$("cfgLugar").value]}`; });
+    $("cfgLogo").addEventListener("change", async e => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try { cfg.logo = await reducirLogo(f); cfgPreview(); }
+      catch { toast("No se pudo leer esa imagen"); }
+    });
+    $("cfgLogoQuitar").addEventListener("click", () => { cfg.logo = null; $("cfgSolo").checked = false; cfgPreview(); });
+    $("cfgForm").addEventListener("submit", e => { e.preventDefault(); cfgGuardar(); });
+    $("cfgAbrir").addEventListener("click", () => { if (cfg.sel) abrirItem(cfg.sel); });
+    $("cfgEliminar").addEventListener("click", () => {
+      if (eliminarItem(cfg.sel)) { cfgNuevo(); renderCfgLista(); }
+    });
+    $("cfgClose").addEventListener("click", () => $("configModal").classList.add("hidden"));
+    $("destConfig").addEventListener("click", () => abrirConfig(null, "destacado"));
+    $("destConfig").addEventListener("keydown", e => { if (e.key === "Enter") abrirConfig(null, "destacado"); });
   }
 
   /* ---------- Arranque ---------- */
@@ -918,8 +1281,8 @@
     setTema(localStorage.getItem(KEYS.tema) || "azul");
     iniciarDias();
     iniciarDial();
-    iniciarOrbe();
-    renderOrbital();
+    iniciarOrbita();
+    renderTodo();
     renderNotas();
     renderCorreos();
     pintarAlb();
@@ -938,47 +1301,13 @@
 
     $("btnPrev").addEventListener("click", () => { activeIdx--; updateSelection(); });
     $("btnNext").addEventListener("click", () => { activeIdx++; updateSelection(); });
-    $("btnOpen").addEventListener("click", () => abrirItem(items[activeIdx]));
-    $("btnEdit").addEventListener("click", () => modoEditar(activeIdx));
-    $("btnDel").addEventListener("click", () => {
-      if (items.length <= 1) { toast("Deja al menos un acceso"); return; }
-      const it = items[activeIdx];
-      if (!confirm(`¿Eliminar «${it.nombre}» del organizador?`)) return;
-      items.splice(activeIdx, 1);
-      activeIdx = Math.max(0, activeIdx - 1);
-      if (editIdx != null) limpiarForm();
-      saveItems(); renderOrbital(); tick();
-      toast(`Eliminado: ${it.nombre}`);
-    });
+    const actual = () => orbita()[activeIdx];
+    $("btnOpen").addEventListener("click", () => abrirItem(actual()));
+    $("btnEdit").addEventListener("click", () => abrirConfig(actual() || null, "orbita"));
+    $("btnDel").addEventListener("click", () => eliminarItem(actual()));
 
-    // 05 Agregar / editar
-    document.querySelectorAll(".seg-tabs button").forEach(b => b.addEventListener("click", () => setTipo(b.dataset.tipo)));
-    $("addLogo").addEventListener("change", async e => {
-      const f = e.target.files?.[0];
-      if (!f) return;
-      try { addLogoData = await reducirLogo(f); $("addLogoTxt").textContent = `✓ ${f.name}`; }
-      catch { toast("No se pudo leer esa imagen"); }
-    });
-    $("addCancel").addEventListener("click", limpiarForm);
-    $("addForm").addEventListener("submit", e => {
-      e.preventDefault();
-      const nombre = $("addNombre").value.trim();
-      const url = $("addUrl").value.trim();
-      if (!nombre) return;
-      const datos = { nombre, tipo: addTipo, url };
-      if (addLogoData) { datos.logo = addLogoData; datos.solo = $("addSolo").checked; }
-      if (editIdx != null) {
-        items[editIdx] = datos;
-        activeIdx = editIdx;
-        responder(`Enlace «${nombre}» actualizado, señor.`);
-      } else {
-        items.push(datos);
-        activeIdx = items.length - 1;
-        responder(`Acceso «${nombre}» agregado al organizador.`);
-      }
-      limpiarForm();
-      saveItems(); renderOrbital(); tick();
-    });
+    iniciarOrganizador();
+    iniciarConfig();
 
     // Barra de órdenes con sugerencias
     const inp = $("cmdInput");
@@ -1019,6 +1348,7 @@
       else if (a === "album") abrirModalApps("album");
       else if (a === "carpeta") clicCarpeta();
       else if (a === "informe") abrirInforme();
+      else if (a === "config") abrirConfig();
       else if (a === "tema") alternarTema();
       else if (a === "pantalla") pantallaCompleta();
     }));
@@ -1026,7 +1356,7 @@
     // Modales
     $("mClose").addEventListener("click", () => $("appsModal").classList.add("hidden"));
     $("infClose").addEventListener("click", () => $("informeModal").classList.add("hidden"));
-    ["appsModal", "informeModal"].forEach(id => $(id).addEventListener("click", e => { if (e.target.id === id) $(id).classList.add("hidden"); }));
+    ["appsModal", "informeModal", "configModal"].forEach(id => $(id).addEventListener("click", e => { if (e.target.id === id) $(id).classList.add("hidden"); }));
     document.querySelectorAll(".modal-tabs button[data-tab]").forEach(b => b.addEventListener("click", () => abrirModalApps(b.dataset.tab)));
 
     // Notas en modal
@@ -1086,7 +1416,7 @@
       if (!f) return;
       try {
         const d = JSON.parse(await f.text());
-        if (Array.isArray(d.items)) { items = d.items; saveItems(); renderOrbital(); }
+        if (Array.isArray(d.items)) { items = d.items.map(it => ({ ...it, lugar: LUGARES.includes(it.lugar) ? it.lugar : "orbita" })); saveItems(); renderTodo(); }
         if (Array.isArray(d.notas)) { notas = d.notas; saveJSON(KEYS.notas, notas); renderNotas(); }
         if (Array.isArray(d.correos)) { correos = d.correos; saveJSON(KEYS.correos, correos); renderCorreos(); }
         tick();
@@ -1104,7 +1434,10 @@
       const k = e.key.toLowerCase();
       if (e.key === "ArrowLeft") { activeIdx--; updateSelection(); }
       else if (e.key === "ArrowRight") { activeIdx++; updateSelection(); }
-      else if (e.key === "Enter") { abrirItem(items[activeIdx]); }
+      else if (e.key === "Enter") { abrirItem(actual()); }
+      else if (k === "c") abrirConfig();
+      else if (e.key === "PageDown") irPagina(orgPag + 1);
+      else if (e.key === "PageUp") irPagina(orgPag - 1);
       else if (e.key === " ") { e.preventDefault(); fraseNucleo(); }
       else if (k === "a") abrirModalApps("notas");
       else if (k === "t") alternarTema();
