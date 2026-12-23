@@ -6,10 +6,17 @@
   <title>J.A.R.V.I.S. · Sistema de Asistencia Personal</title>
   <link rel="icon" href="assets/icono-jarvis.ico" sizes="any">
   <link rel="icon" type="image/png" href="assets/icono-jarvis.png" sizes="256x256">
+  <!-- Tipografía estilo JARVIS (si no hay internet se usan Segoe UI / Consolas) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap">
   <link rel="stylesheet" href="jarvis-live.css">
 </head>
 <body>
 <div class="hex-bg" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
+<!-- Marco HUD de pantalla con esquinas -->
+<div class="hud-frame" aria-hidden="true"><i class="fc tl"></i><i class="fc tr"></i><i class="fc bl"></i><i class="fc br"></i></div>
 
 <div class="app">
   <!-- BARRA SUPERIOR -->
@@ -22,14 +29,15 @@
       </div>
     </div>
 
-    <div class="clock-block">
-      <div class="clock-main" id="clockMain">00:00<sup>00</sup></div>
-      <div class="clock-date" id="clockDate">CARGANDO FECHA...</div>
+    <div class="top-title">
+      <strong>INTERFAZ DE COMANDO</strong>
+      <span id="topSesion">SESIÓN 0m 0s · MODO LOCAL</span>
     </div>
 
     <div class="top-actions">
-      <button class="pill-btn" id="btnApps" title="Abrir Notas, Correos, Álbum, Calculadora (A)">▣ APPS</button>
-      <button class="pill-btn" id="btnVoz" title="Escuchar saludo (Espacio)">◉ VOZ</button>
+      <button class="link-badge" id="linkBadge" title="Carpeta donde se guardan Enlaces.txt y Enlaces.csv">
+        <i class="led"></i><span id="linkBadgeTxt">ELEGIR CARPETA DE ENLACES</span>
+      </button>
       <div class="theme-switch" role="group" aria-label="Tema de color">
         <button id="temaAzul" class="active">AZUL</button>
         <button id="temaRojo">ROJO</button>
@@ -37,41 +45,36 @@
     </div>
   </header>
 
-  <!-- CUERPO DE 3 COLUMNAS (100vh) -->
+  <!-- CUERPO DE 3 COLUMNAS -->
   <div class="main-grid">
 
     <!-- COLUMNA IZQUIERDA (01, 02, 03) -->
     <aside class="col">
       <section class="panel">
-        <div class="p-head"><span class="p-num">01</span>Diagnóstico del sistema</div>
-        <div class="diag-grid">
-          <div class="diag-item">
-            <div class="d-ring">
-              <svg viewBox="0 0 68 68"><circle class="bg" cx="34" cy="34" r="28"></circle><circle class="fg" id="gNotasArc" cx="34" cy="34" r="28"></circle></svg>
-              <div class="val" id="gNotasVal">0%</div>
+        <div class="p-head"><span class="p-num">01</span>Tiempo local<small id="dialZona">HORA LOCAL</small></div>
+        <div class="dial-wrap">
+          <div class="dial">
+            <svg viewBox="0 0 160 160" aria-hidden="true">
+              <circle class="dial-bg" cx="80" cy="80" r="70"></circle>
+              <g id="dialTicks"></g>
+              <circle class="dial-sec" id="dialSec" cx="80" cy="80" r="70"></circle>
+              <circle class="dial-in" cx="80" cy="80" r="56"></circle>
+              <circle class="dial-min spin-med-dial" cx="80" cy="80" r="62"></circle>
+            </svg>
+            <div class="dial-txt">
+              <b id="clockMain">00:00</b>
+              <span id="clockSec">00</span>
+              <small id="clockDia">LUNES</small>
             </div>
-            <div class="d-lbl">Notas</div>
           </div>
-          <div class="diag-item">
-            <div class="d-ring">
-              <svg viewBox="0 0 68 68"><circle class="bg" cx="34" cy="34" r="28"></circle><circle class="fg" id="gRamArc" cx="34" cy="34" r="28"></circle></svg>
-              <div class="val" id="gRamVal">0%</div>
-            </div>
-            <div class="d-lbl">Mem JS</div>
-          </div>
-          <div class="diag-item">
-            <div class="d-ring">
-              <svg viewBox="0 0 68 68"><circle class="bg" cx="34" cy="34" r="28"></circle><circle class="fg" id="gAccArc" cx="34" cy="34" r="28"></circle></svg>
-              <div class="val" id="gAccVal">0</div>
-            </div>
-            <div class="d-lbl">Accesos</div>
-          </div>
-          <div class="diag-item">
-            <div class="d-ring">
-              <svg viewBox="0 0 68 68"><circle class="bg" cx="34" cy="34" r="28"></circle><circle class="fg" id="gBatArc" cx="34" cy="34" r="28"></circle></svg>
-              <div class="val" id="gBatVal">100%</div>
-            </div>
-            <div class="d-lbl">Energía</div>
+          <div class="dial-side">
+            <div class="ds-fecha" id="clockDate">00 · MES · 0000</div>
+            <div class="ds-row"><span>NOTAS</span><b id="gNotasVal">0%</b></div>
+            <div class="ds-bar"><i id="gNotasBar"></i></div>
+            <div class="ds-row"><span>ACCESOS</span><b id="gAccVal">0</b></div>
+            <div class="ds-bar"><i id="gAccBar"></i></div>
+            <div class="ds-row"><span>ENERGÍA</span><b id="gBatVal">100%</b></div>
+            <div class="ds-bar"><i id="gBatBar"></i></div>
           </div>
         </div>
       </section>
@@ -81,8 +84,8 @@
         <canvas class="wave-canvas" id="waveCanvas" width="248" height="44"></canvas>
         <div class="stats-mini">
           <div><span>SESIÓN</span><b id="statSession">0m 0s</b></div>
-          <div><span>MEM JS</span><b id="statMem">IDB</b></div>
-          <div><span>MODO</span><b>LOCAL</b></div>
+          <div><span>MEM JS</span><b id="statMem">LOCAL</b></div>
+          <div><span>ENLACES</span><b id="statTxt">MEMORIA</b></div>
           <div><span>ESTADO</span><b id="statEstado">EN LÍNEA</b></div>
         </div>
       </section>
@@ -93,63 +96,62 @@
       </section>
     </aside>
 
-    <!-- CENTRO: DÍAS + ESCENARIO ANIMADO + BARRA DE ÓRDENES -->
+    <!-- CENTRO: CALENDARIO + NÚCLEO + BARRA DE ÓRDENES -->
     <main class="center-col">
       <div class="day-strip" id="dayStrip"></div>
 
       <section class="hud-stage">
-        <!-- Esquina sup-izq: RADAR -->
+        <div class="stage-title"><span>NÚCLEO DE ASISTENCIA</span><i></i></div>
+
         <div class="corner-widget cw-tl">
           <div class="cw-lbl"><span>Radar · Red</span><span>LIVE</span></div>
           <canvas id="radarCanvas" width="128" height="96"></canvas>
           <div class="cw-sub">OBJETIVOS 04 · ESCANEO</div>
         </div>
 
-        <!-- Esquina sup-der: GLOBO 3D -->
         <div class="corner-widget cw-tr">
           <div class="cw-lbl"><span>Enlace Global</span><span>SYNC</span></div>
           <canvas id="globeCanvas" width="128" height="96"></canvas>
           <div class="cw-sub">SATÉLITES 04 · ACTIVO</div>
         </div>
 
-        <!-- Esquina inf-izq: ESPECTRO DE VOZ -->
         <div class="corner-widget cw-bl">
-          <div class="cw-lbl"><span>Espectro de voz</span><span>AUDIO</span></div>
+          <div class="cw-lbl"><span>Señal del núcleo</span><span>PROC</span></div>
           <div class="voice-bars" id="voiceBars"></div>
         </div>
 
-        <!-- Esquina inf-der: FLUJO DE DATOS -->
         <div class="corner-widget cw-br">
           <div class="cw-lbl"><span>Flujo de datos</span><span>HEX</span></div>
           <div class="data-stream" id="dataStream"></div>
         </div>
 
-        <!-- CARRUSEL ORBITAL GIRATORIO -->
-        <div class="orbit-wrap">
+        <!-- NÚCLEO (esfera molecular) + CARRUSEL ORBITAL DE ENLACES -->
+        <div class="orbit-wrap" id="orbitWrap">
           <svg class="orbit-svg" viewBox="0 0 440 440" aria-hidden="true">
             <circle cx="220" cy="220" r="212" fill="none" stroke="var(--ac-line)" stroke-width="1"></circle>
             <circle class="spin-slow" cx="220" cy="220" r="204" fill="none" stroke="var(--ac)" stroke-width="2" stroke-dasharray="18 10 4 10"></circle>
             <circle cx="220" cy="220" r="170" fill="none" stroke="var(--ac-line)" stroke-width="1" stroke-dasharray="4 7"></circle>
-            <circle class="spin-med" cx="220" cy="220" r="126" fill="none" stroke="var(--ac)" stroke-width="2" stroke-dasharray="42 16 12 16"></circle>
-            <circle class="spin-fast" cx="220" cy="220" r="88" fill="none" stroke="var(--ac-line)" stroke-width="5" stroke-dasharray="12 8"></circle>
+            <line x1="0" y1="220" x2="440" y2="220" stroke="var(--ac-line)" stroke-width=".6" stroke-dasharray="2 6"></line>
+            <line x1="220" y1="0" x2="220" y2="440" stroke="var(--ac-line)" stroke-width=".6" stroke-dasharray="2 6"></line>
           </svg>
+          <canvas class="orb-canvas" id="orbCanvas" width="300" height="300" title="Arrastra para girar · clic para hablar con J.A.R.V.I.S."></canvas>
+          <div class="orb-label-core"><strong>JARVIS</strong><span id="coreSub">EN ESPERA</span></div>
           <div class="orbit-ring" id="orbitRing"></div>
-          <button type="button" class="orbit-core" id="orbitCore" title="Hablar con J.A.R.V.I.S.">
-            <strong>JARVIS</strong>
-            <span id="coreSub">EN ESPERA</span>
-          </button>
         </div>
 
         <div class="orbit-hint">
-          <b id="orbitCounter">01 / 08</b> · ← → GIRAR · ENTER ABRIR · ESPACIO VOZ · A APPS · T TEMA
+          <b id="orbitCounter">01 / 08</b> · ← → GIRAR · ENTER ABRIR · CTRL+K ÓRDENES · I INFORME · F PANTALLA
         </div>
       </section>
 
       <footer class="cmd-bar">
-        <div class="cmd-status"><b>JARVIS ›</b><span id="jarvisLine">Buenas, señor. Pulse el núcleo o escriba una orden.</span></div>
-        <form class="cmd-input-row" id="cmdForm">
-          <input id="cmdInput" type="search" placeholder="Escriba una orden, señor... (ej: «tema rojo», «nueva nota...» o «abre YouTube»)">
-          <button class="btn-ac" type="submit">ENVIAR</button>
+        <div class="cmd-status"><b>JARVIS ›</b><span id="jarvisLine">Buenas, señor. Escriba una orden o «ayuda».</span></div>
+        <form class="cmd-input-row" id="cmdForm" autocomplete="off">
+          <div class="cmd-box">
+            <input id="cmdInput" type="text" placeholder="Escriba una orden, señor... (Ctrl+K) · ej: «abre YouTube», «nota revisar pedidos», «informe», «ayuda»">
+            <ul class="cmd-sug hidden" id="cmdSug"></ul>
+          </div>
+          <button class="btn-ac" type="submit">EJECUTAR ↗</button>
         </form>
       </footer>
     </main>
@@ -170,12 +172,13 @@
           <button class="btn-ac" id="btnOpen">ABRIR</button>
           <button class="btn-ghost" id="btnPrev" title="Anterior (←)">◀</button>
           <button class="btn-ghost" id="btnNext" title="Siguiente (→)">▶</button>
-          <button class="btn-ghost" id="btnDel" title="Eliminar">ELIMINAR</button>
+          <button class="btn-ghost" id="btnEdit" title="Editar">✎</button>
+          <button class="btn-ghost" id="btnDel" title="Eliminar">✕</button>
         </div>
       </section>
 
       <section class="panel">
-        <div class="p-head"><span class="p-num">05</span>Agregar enlace</div>
+        <div class="p-head"><span class="p-num">05</span><span id="addTitulo">Agregar enlace</span><small id="addCancel" class="hidden" role="button" tabindex="0">CANCELAR</small></div>
         <div class="seg-tabs">
           <button type="button" data-tipo="APP">APP</button>
           <button type="button" data-tipo="CARPETA">CARPETA</button>
@@ -186,7 +189,14 @@
           <input class="hud-input" id="addNombre" placeholder="Ej: Spotify" required maxlength="40">
           <label class="field-lbl" for="addUrl">DIRECCIÓN WEB / RUTA</label>
           <input class="hud-input" id="addUrl" placeholder="https://www.ejemplo.com">
-          <button class="btn-ac" type="submit" style="width:100%">+ AGREGAR AL ORGANIZADOR</button>
+          <div class="logo-row">
+            <label class="btn-ghost logo-pick" title="Imagen opcional para el botón">
+              <span id="addLogoTxt">⊕ LOGO (OPCIONAL)</span>
+              <input type="file" id="addLogo" accept="image/*" hidden>
+            </label>
+            <label class="solo-chk"><input type="checkbox" id="addSolo"> Solo logo</label>
+          </div>
+          <button class="btn-ac" type="submit" id="addSubmit" style="width:100%">+ AGREGAR AL ORGANIZADOR</button>
         </form>
       </section>
 
@@ -195,6 +205,33 @@
         <ul class="index-list" id="indexList"></ul>
       </section>
     </aside>
+  </div>
+
+  <!-- DOCK INFERIOR CIRCULAR -->
+  <nav class="dock" aria-label="Acciones">
+    <i class="dock-line" aria-hidden="true"></i>
+    <button class="dock-btn" data-dock="apps"><span class="ring"><b>▣</b></span><em>APPS</em></button>
+    <button class="dock-btn" data-dock="album"><span class="ring"><b>◩</b></span><em>ÁLBUM</em></button>
+    <button class="dock-btn" data-dock="carpeta"><span class="ring"><b>⌂</b></span><em>ENLACES</em></button>
+    <div class="dock-sign"><strong>J.A.R.V.I.S.</strong><span>PERSONAL ASSISTANT</span></div>
+    <button class="dock-btn" data-dock="informe"><span class="ring"><b>▤</b></span><em>INFORME</em></button>
+    <button class="dock-btn" data-dock="tema"><span class="ring"><b>◑</b></span><em>TEMA</em></button>
+    <button class="dock-btn" data-dock="pantalla"><span class="ring"><b>⛶</b></span><em id="dockFsTxt">PANTALLA COMPLETA</em></button>
+  </nav>
+</div>
+
+<!-- Nombre flotante al pasar el cursor -->
+<div class="hover-tip hidden" id="hoverTip"></div>
+
+<!-- MODAL INFORME -->
+<div class="modal-bg hidden" id="informeModal">
+  <div class="modal-box informe-box" role="dialog" aria-label="Informe">
+    <div class="modal-tabs">
+      <strong class="inf-title">▤ INFORME DEL SISTEMA</strong>
+      <span class="inf-fecha" id="infFecha"></span>
+      <button class="pill-btn" id="infClose" style="margin-left:auto">ESC ✕</button>
+    </div>
+    <div class="modal-body" id="infBody"></div>
   </div>
 </div>
 

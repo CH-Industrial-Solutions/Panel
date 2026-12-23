@@ -3,7 +3,7 @@
 $raiz  = Split-Path -Parent $MyInvocation.MyCommand.Path
 $icono = Join-Path $raiz 'assets\icono-jarvis.ico'
 $uri   = ([System.Uri](Join-Path $raiz 'index.html')).AbsoluteUri
-$titulo = 'CH Industrial Solutions'
+$titulo = 'J.A.R.V.I.S.'
 $appId  = 'CHIndustrial.PanelJarvis'
 
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"

@@ -19,7 +19,8 @@
   --ac-glow: rgba(0, 216, 255, 0.45);
   --text: #e2f7ff;
   --muted: #6ea9c4;
-  --mono: "Consolas", "Cascadia Mono", "Courier New", monospace;
+  --mono: "Share Tech Mono", "Consolas", "Cascadia Mono", "Courier New", monospace;
+  --hud: "Rajdhani", "Segoe UI", system-ui, sans-serif;
 }
 
 html[data-tema="rojo"] {
@@ -44,7 +45,8 @@ html, body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: var(--hud);
+  font-weight: 500;
   overflow: hidden;
 }
 
@@ -69,9 +71,9 @@ html, body {
   width: 100vw;
   height: 100vh;
   display: grid;
-  grid-template-rows: 58px minmax(0, 1fr);
+  grid-template-rows: 58px minmax(0, 1fr) 84px;
   gap: 8px;
-  padding: 6px 12px 10px;
+  padding: 10px 18px 8px;
 }
 
 /* ===== BARRA SUPERIOR ===== */
@@ -791,4 +793,210 @@ html[data-tema="rojo"] .hex-badge { color: #fff; }
   .app { height: auto; min-height: 100vh; grid-template-rows: auto auto; }
   .main-grid { grid-template-columns: 1fr; }
   .corner-widget { display: none; }
+}
+
+/* =====================================================================
+   MEJORAS ESTILO JARVIS (sin voz): marco HUD, reloj circular, núcleo
+   molecular, dock circular, barra de órdenes con sugerencias, informe,
+   nombre flotante y carpeta de enlaces.
+   ===================================================================== */
+
+/* ---------- Marco de pantalla + viñeta ---------- */
+.vignette {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 46%, transparent 55%, rgba(0, 0, 0, .55) 100%);
+}
+.hud-frame {
+  position: fixed; inset: 4px; z-index: 55; pointer-events: none;
+  border: 1px solid var(--ac-line); opacity: .7;
+}
+.hud-frame .fc { position: absolute; width: 90px; height: 46px; border: 2px solid var(--ac); filter: drop-shadow(0 0 4px var(--ac-glow)); }
+.hud-frame .tl { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+.hud-frame .tr { top: -1px; right: -1px; border-left: 0; border-bottom: 0; }
+.hud-frame .bl { bottom: -1px; left: -1px; border-right: 0; border-top: 0; }
+.hud-frame .br { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+
+/* Tipografía HUD en títulos */
+.p-head, .brand-txt h1, .orb-label-core strong, .top-title strong, .dock-sign strong, .inf-title {
+  font-family: var(--hud); font-weight: 700;
+}
+.p-head { font-size: 12.5px; letter-spacing: .16em; }
+.brand-txt h1 { font-size: 22px; }
+
+/* ---------- Barra superior: título central + insignia de carpeta ---------- */
+.top-title { text-align: center; line-height: 1.1; }
+.top-title strong { display: block; font-size: 17px; letter-spacing: .34em; color: var(--ac); text-shadow: 0 0 14px var(--ac-glow); }
+.top-title span { font-family: var(--mono); font-size: 9.5px; letter-spacing: .18em; color: var(--muted); }
+.link-badge {
+  display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px;
+  border: 1px solid var(--ac-line); background: var(--panel); color: var(--text);
+  font-family: var(--mono); font-size: 10px; letter-spacing: .12em; cursor: pointer;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+.link-badge:hover { border-color: var(--ac); background: var(--ac-soft); }
+.link-badge .led { width: 8px; height: 8px; border-radius: 50%; background: #ff5c6c; box-shadow: 0 0 8px #ff5c6c; flex: none; }
+.link-badge.ok .led { background: #4dffb0; box-shadow: 0 0 8px #4dffb0; }
+.link-badge.pend .led { background: #ffc857; box-shadow: 0 0 8px #ffc857; animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+
+/* ---------- 01 Reloj circular ---------- */
+.dial-wrap { display: flex; align-items: center; gap: 10px; }
+.dial { position: relative; width: 128px; height: 128px; flex: none; }
+.dial svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.dial-bg { fill: none; stroke: rgba(255, 255, 255, .07); stroke-width: 6; }
+.dial-sec { fill: none; stroke: var(--ac); stroke-width: 6; stroke-dasharray: 439.8; stroke-dashoffset: 439.8; filter: drop-shadow(0 0 5px var(--ac-glow)); transition: stroke-dashoffset .9s linear; }
+.dial-in { fill: rgba(2, 12, 22, .85); stroke: var(--ac-line); stroke-width: 1; }
+.dial-min { fill: none; stroke: var(--ac); stroke-width: 1.5; stroke-dasharray: 3 9; opacity: .6; transform-origin: 80px 80px; transform-box: view-box; }
+.spin-med-dial { animation: spin 30s linear infinite reverse; }
+#dialTicks line { stroke: var(--ac); stroke-width: 1; opacity: .45; }
+#dialTicks line.big { stroke-width: 2; opacity: .9; }
+.dial-txt { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--mono); line-height: 1; }
+.dial-txt b { font-size: 25px; color: #fff; text-shadow: 0 0 12px var(--ac-glow); letter-spacing: .03em; }
+.dial-txt span { font-size: 12px; color: var(--ac); margin-top: 3px; }
+.dial-txt small { font-size: 8.5px; letter-spacing: .2em; color: var(--muted); margin-top: 4px; }
+.dial-side { flex: 1; min-width: 0; font-family: var(--mono); }
+.ds-fecha { font-size: 10px; letter-spacing: .1em; color: var(--text); margin-bottom: 7px; line-height: 1.3; }
+.ds-row { display: flex; justify-content: space-between; font-size: 9.5px; color: var(--muted); letter-spacing: .1em; }
+.ds-row b { color: var(--ac); font-weight: 400; }
+.ds-bar { height: 3px; background: rgba(255, 255, 255, .07); margin: 3px 0 7px; overflow: hidden; }
+.ds-bar i { display: block; height: 100%; width: 0; background: var(--ac); box-shadow: 0 0 6px var(--ac-glow); transition: width .5s ease; }
+
+/* ---------- Calendario del mes ---------- */
+.day-strip { gap: 1px; font-size: 9.5px; }
+.day-strip .mes { color: var(--ac); font-weight: 700; letter-spacing: .14em; margin-right: 8px; }
+.day-strip span.d { display: flex; flex-direction: column; align-items: center; padding: 0 3px; line-height: 1.05; }
+.day-strip span.d small { font-size: 7px; opacity: .55; }
+.day-strip span.d.fin { color: rgba(255, 255, 255, .35); }
+.day-strip span.d.hoy { background: var(--ac); color: #021018; border-radius: 2px; box-shadow: 0 0 10px var(--ac-glow); font-weight: 900; }
+.day-strip span.d.hoy small { opacity: .8; }
+html[data-tema="rojo"] .day-strip span.d.hoy { color: #fff; }
+.center-col { grid-template-rows: 26px minmax(0, 1fr) 74px; }
+
+/* ---------- Núcleo molecular ---------- */
+.stage-title {
+  position: absolute; top: 4px; left: 50%; transform: translateX(-50%); z-index: 3;
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--hud); font-weight: 700; font-size: 12px; letter-spacing: .3em; color: var(--text);
+}
+.stage-title i { width: 80px; height: 1px; background: linear-gradient(90deg, var(--ac), transparent); }
+.orbit-wrap { width: min(480px, 94%, calc(100vh - 290px)); }
+.orb-canvas {
+  position: absolute; left: 50%; top: 50%; width: 60%; height: 60%; transform: translate(-50%, -50%);
+  border-radius: 50%; cursor: grab; z-index: 3;
+}
+.orb-canvas:active { cursor: grabbing; }
+.orb-label-core {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+}
+.orb-label-core strong { font-size: 15px; letter-spacing: .32em; color: #fff; text-shadow: 0 0 10px #000, 0 0 16px var(--ac-glow); margin-left: .32em; }
+.orb-label-core span { font-family: var(--mono); font-size: 8.5px; letter-spacing: .18em; color: var(--ac); margin-top: 2px; text-shadow: 0 0 6px #000; }
+.orbit-ring { z-index: 5; }
+
+/* Logos en botones (orbital, favoritos, insignia) */
+.orb-disc, .fav-ico, .hex-badge { overflow: hidden; }
+.orb-disc img, .fav-ico img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hex-badge img { width: 100%; height: 100%; object-fit: cover; }
+.orb-node.solo:not(.active) .orb-label { visibility: hidden; }
+.fav-tile.solo .fav-nom { display: none; }
+.fav-tile.solo .fav-ico { width: 34px; height: 34px; }
+
+/* ---------- Nombre flotante al pasar el cursor ---------- */
+.hover-tip {
+  position: fixed; z-index: 95; pointer-events: none; transform: translate(-50%, -100%);
+  padding: 4px 10px; background: rgba(2, 12, 22, .96); border: 1px solid var(--ac); color: #fff;
+  font-family: var(--hud); font-weight: 700; font-size: 13px; letter-spacing: .08em; white-space: nowrap;
+  box-shadow: 0 0 14px var(--ac-glow);
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  animation: tipIn .14s ease-out;
+}
+.hover-tip small { display: block; font-family: var(--mono); font-weight: 400; font-size: 9px; color: var(--ac); letter-spacing: .06em; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+@keyframes tipIn { from { opacity: 0; margin-top: 4px; } }
+
+/* ---------- Barra de órdenes con sugerencias ---------- */
+.cmd-box { position: relative; flex: 1; display: flex; }
+.cmd-box input {
+  flex: 1; padding: 9px 12px; background: rgba(2, 12, 22, .92); border: 1px solid var(--ac-line);
+  color: #fff; font-family: var(--mono); font-size: 12px; outline: none;
+}
+.cmd-box input:focus { border-color: var(--ac); box-shadow: 0 0 10px var(--ac-glow); }
+.cmd-sug {
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); z-index: 30; list-style: none; margin: 0; padding: 4px;
+  background: rgba(2, 12, 22, .98); border: 1px solid var(--ac); box-shadow: 0 0 20px var(--ac-glow);
+  max-height: 260px; overflow-y: auto; animation: materialize .25s ease-out;
+}
+.cmd-sug li { display: flex; align-items: center; gap: 9px; padding: 6px 8px; cursor: pointer; font-size: 13px; }
+.cmd-sug li.sel, .cmd-sug li:hover { background: var(--ac-soft); }
+.cmd-sug li .k { font-family: var(--mono); font-size: 9px; color: #021018; background: var(--ac); padding: 1px 5px; flex: none; }
+html[data-tema="rojo"] .cmd-sug li .k { color: #fff; }
+.cmd-sug li .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmd-sug li small { font-family: var(--mono); font-size: 9.5px; color: var(--muted); }
+.cmd-input-row .btn-ac { clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); padding: 0 18px; }
+.cmd-status span.escribiendo::after { content: "▌"; color: var(--ac); animation: blink .8s steps(2) infinite; }
+
+/* ---------- 05 Logo opcional ---------- */
+.logo-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.logo-pick { flex: 1; text-align: center; cursor: pointer; font-size: 9.5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.solo-chk { display: flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 9.5px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.solo-chk input { accent-color: var(--ac); }
+.p-head small[role="button"] { cursor: pointer; color: var(--ac); }
+
+/* ---------- Dock inferior circular ---------- */
+.dock { position: relative; display: flex; align-items: center; justify-content: center; gap: 22px; }
+.dock-line { position: absolute; left: 8%; right: 8%; top: 31px; height: 1px; background: linear-gradient(90deg, transparent, var(--ac-line) 15%, var(--ac-line) 85%, transparent); }
+.dock-btn { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 0; cursor: pointer; color: var(--text); }
+.dock-btn .ring {
+  position: relative; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center;
+  border: 2.5px solid var(--ac-2); background: radial-gradient(circle, rgba(0, 40, 70, .95) 0%, rgba(1, 10, 20, .98) 70%);
+  box-shadow: 0 0 12px var(--ac-glow), inset 0 0 12px var(--ac-soft); transition: transform .18s, box-shadow .18s, border-color .18s;
+}
+.dock-btn .ring::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; border: 1.5px solid transparent; border-top-color: var(--ac); border-left-color: var(--ac); transform: rotate(-30deg); transition: transform .6s; }
+.dock-btn .ring b { font-size: 20px; color: var(--ac); text-shadow: 0 0 8px var(--ac-glow); }
+.dock-btn em { font-style: normal; font-family: var(--hud); font-weight: 700; font-size: 10.5px; letter-spacing: .16em; color: var(--muted); }
+.dock-btn:hover .ring { transform: translateY(-2px); border-color: var(--ac); box-shadow: 0 0 22px var(--ac-glow), inset 0 0 16px var(--ac-soft); }
+.dock-btn:hover .ring::before { transform: rotate(330deg); }
+.dock-btn:hover em { color: #fff; }
+.dock-btn.on .ring { border-color: #fff; }
+.dock-sign { display: flex; flex-direction: column; align-items: center; padding: 0 18px; position: relative; z-index: 1; background: var(--bg); }
+.dock-sign strong { font-size: 18px; letter-spacing: .36em; color: #fff; text-shadow: 0 0 12px var(--ac-glow); margin-left: .36em; }
+.dock-sign span { font-family: var(--mono); font-size: 8.5px; letter-spacing: .3em; color: var(--ac); }
+
+/* ---------- Informe ---------- */
+.informe-box { width: min(980px, 95vw); animation: materialize .45s ease-out; }
+.inf-title { font-size: 16px; letter-spacing: .2em; color: var(--ac); align-self: center; }
+.inf-fecha { font-family: var(--mono); font-size: 10px; color: var(--muted); align-self: center; }
+.inf-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+.inf-kpi { border: 1px solid var(--ac-line); border-left: 3px solid var(--ac); padding: 10px 12px; background: linear-gradient(90deg, var(--ac-soft), transparent); }
+.inf-kpi b { display: block; font-family: var(--mono); font-size: 30px; color: #fff; line-height: 1; text-shadow: 0 0 12px var(--ac-glow); }
+.inf-kpi span { font-family: var(--hud); font-weight: 700; font-size: 11px; letter-spacing: .16em; color: var(--muted); text-transform: uppercase; }
+.inf-kpi small { display: block; font-family: var(--mono); font-size: 10px; color: var(--ac); margin-top: 4px; }
+.inf-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.inf-sec { border: 1px solid var(--ac-line); padding: 10px 12px; }
+.inf-sec h4 { margin: 0 0 8px; font-family: var(--hud); font-size: 12px; letter-spacing: .18em; color: var(--ac); text-transform: uppercase; }
+.inf-bar { display: grid; grid-template-columns: 90px 1fr 34px; align-items: center; gap: 8px; font-family: var(--mono); font-size: 10.5px; margin-bottom: 6px; }
+.inf-bar .tr { height: 8px; background: rgba(255, 255, 255, .06); }
+.inf-bar .tr i { display: block; height: 100%; background: linear-gradient(90deg, var(--ac-2), var(--ac)); box-shadow: 0 0 6px var(--ac-glow); }
+.inf-bar b { text-align: right; color: #fff; font-weight: 400; }
+.inf-list { list-style: none; margin: 0; padding: 0; font-size: 12.5px; max-height: 170px; overflow-y: auto; }
+.inf-list li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(255, 255, 255, .05); }
+.inf-list li small { font-family: var(--mono); color: var(--muted); }
+.inf-ok { color: #4dffb0; } .inf-warn { color: #ffc857; }
+
+/* Aparición estilo JARVIS */
+@keyframes materialize {
+  from { opacity: 0; transform: translateX(-10px) skewX(-4deg); filter: brightness(3); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.modal-box { animation: materialize .4s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .spin-med-dial, .link-badge.pend .led { animation: none; }
+  .modal-box, .informe-box, .cmd-sug, .hover-tip { animation: none; }
+}
+@media (max-width: 1140px) {
+  .app { grid-template-rows: auto auto auto; }
+  .dock { flex-wrap: wrap; padding: 8px 0; }
+  .dock-line, .dock-sign { display: none; }
+  .inf-kpis { grid-template-columns: repeat(2, 1fr); }
+  .inf-cols { grid-template-columns: 1fr; }
 }
